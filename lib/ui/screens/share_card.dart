@@ -9,7 +9,7 @@ import '../../logic/dates.dart';
 import '../../logic/metrics.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/progress_ring.dart';
+import '../widgets/step_dial.dart';
 
 /// A picture of the day that can be sent to friends.
 class ShareScreen extends StatefulWidget {
@@ -72,7 +72,7 @@ class DayCard extends StatelessWidget {
             style: const TextStyle(
               color: ink,
               fontSize: 22,
-              fontWeight: FontWeight.w700,
+              fontVariations: wide,
             ),
           ),
           Text(l, style: const TextStyle(color: ink)),
@@ -89,11 +89,12 @@ class DayCard extends StatelessWidget {
         spacing: 22,
         children: [
           Text(shortDay(now), style: const TextStyle(color: ink, fontSize: 18)),
-          ProgressRing(
+          StepDial(
             color: ink,
             track: ink.withValues(alpha: .18),
-            fraction: day.steps / goal,
-            size: 220,
+            steps: day.steps,
+            goal: goal,
+            size: 270,
             child: Column(
               children: [
                 Text(
@@ -101,7 +102,7 @@ class DayCard extends StatelessWidget {
                   style: const TextStyle(
                     color: ink,
                     fontSize: 48,
-                    fontWeight: FontWeight.w800,
+                    fontVariations: wide,
                   ),
                 ),
                 const Text('steps', style: TextStyle(color: ink, fontSize: 18)),

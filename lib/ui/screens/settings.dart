@@ -13,6 +13,7 @@ import '../../services/workout_tracker.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/restore.dart';
+import '../widgets/segments.dart';
 import '../widgets/support.dart';
 import '../widgets/touch.dart';
 import '../widgets/update_card.dart';
@@ -234,16 +235,16 @@ class SettingsScreen extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedButton<ThemeMode>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: ThemeMode.system, label: Text('System')),
-            ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-            ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-          ],
-          selected: {app.themeMode},
-          onSelectionChanged: (s) => app.set('theme', s.first.name),
+        Segments(
+          items: const {
+            ThemeMode.system: 'System',
+            ThemeMode.light: 'Light',
+            ThemeMode.dark: 'Dark',
+          },
+          value: app.themeMode,
+          onChanged: (v) => app.set('theme', v.name),
         ),
+        const SizedBox(height: 6),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Pure black dark theme'),

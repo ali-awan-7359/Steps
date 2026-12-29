@@ -7,8 +7,9 @@ import '../../logic/metrics.dart';
 import '../../logic/recommend.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/progress_ring.dart';
 import '../widgets/restore.dart';
+import '../widgets/segments.dart';
+import '../widgets/step_dial.dart';
 import '../widgets/touch.dart';
 
 /// Setup, one question per page, ending in a recommended goal. Also used to
@@ -212,9 +213,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   List<Widget> _welcome() => [
     Center(
-      child: ProgressRing(
-        fraction: .78,
-        size: 220,
+      child: StepDial(
+        steps: 78,
+        goal: 100,
+        size: 260,
         child: Icon(
           Icons.directions_walk,
           size: 90,
@@ -235,14 +237,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ];
 
   Widget _units(String metric, String imperial) => Center(
-    child: SegmentedButton<bool>(
-      showSelectedIcon: false,
-      segments: [
-        ButtonSegment(value: false, label: Text(metric)),
-        ButtonSegment(value: true, label: Text(imperial)),
-      ],
-      selected: {_imperial},
-      onSelectionChanged: (s) => setState(() => _imperial = s.first),
+    child: SizedBox(
+      width: 240,
+      child: Segments(
+        items: {false: metric, true: imperial},
+        value: _imperial,
+        onChanged: (v) => setState(() => _imperial = v),
+      ),
     ),
   );
 

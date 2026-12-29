@@ -339,7 +339,12 @@ class PageList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView.separated(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+    padding: EdgeInsets.fromLTRB(
+      16,
+      8,
+      16,
+      24 + MediaQuery.paddingOf(context).bottom,
+    ),
     itemCount: children.length,
     separatorBuilder: (_, _) => const SizedBox(height: 12),
     itemBuilder: (_, i) => Entrance(order: i, child: children[i]),

@@ -14,8 +14,10 @@ import 'package:steps/app_state.dart';
 import 'package:steps/data/database.dart';
 import 'package:steps/data/models.dart';
 import 'package:steps/logic/dates.dart';
+import 'package:steps/logic/journey_map.dart';
 import 'package:steps/logic/journeys.dart';
 import 'package:steps/logic/plans.dart';
+import 'package:steps/logic/win.dart';
 import 'package:steps/ui/screens/journeys.dart';
 import 'package:steps/ui/theme.dart';
 import 'package:steps/main.dart';
@@ -240,14 +242,24 @@ void main() {
     await save(tester, 'phone-picker');
   });
 
+  Future<void> maps(WidgetTester tester) => tester.runAsync(() async {
+    for (final j in Journey.all) {
+      await JourneyMap.load(j);
+      await JourneyMap.load(j, small: true);
+    }
+  });
+
   testWidgets('journeys', (tester) async {
+    await maps(tester);
     final app = await demo();
-    await open(tester, app, 892);
+    await open(tester, app, 2600);
     await tester.tap(find.text('You').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Virtual journeys'));
     await tester.pumpAndSettle();
     await save(tester, 'journeys');
+    tester.view.physicalSize = const Size(412, 892);
+    await tester.pumpAndSettle();
     for (final j in Journey.all) {
       openJourney(tester.element(find.byType(Scaffold).last), j);
       await tester.pumpAndSettle();
@@ -255,6 +267,54 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('flight', (tester) async {
+    await maps(tester);
+    final app = await demo();
+    await open(tester, app, 892);
+    for (final id in ['k2', 'manhattan', 'tongariro']) {
+      openJourney(
+        tester.element(find.byType(Scaffold).last),
+        Journey.byId(id)!,
+      );
+      await tester.pump();
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(Duration(milliseconds: i == 0 ? 600 : 1700));
+        await save(tester, 'flight-$id-$i');
+      }
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('win', (tester) async {
+    final app = await demo();
+    await open(tester, app, 892);
+    app.celebration.value = const Win(
+      'Goal reached',
+      number: 8214,
+      detail: '4 days in a row\nWalk 1,500 steps after 6 pm, +40 XP',
+      big: true,
+    );
+    await tester.pump();
+    for (final (i, ms) in [380, 420, 1700].indexed) {
+      await tester.pump(Duration(milliseconds: ms));
+      await save(tester, 'win-${i + 1}');
+    }
+    await tester.pumpAndSettle();
+    app.celebration.value = const Win(
+      'Reach your water goal',
+      detail: 'Quest done, +30 XP',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1200));
+    await save(tester, 'win-4');
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -420));
+    await tester.pumpAndSettle();
+    await save(tester, 'win-5');
   });
 
   testWidgets('burst', (tester) async {
@@ -282,7 +342,7 @@ void main() {
 
   // The picture at the top of the README, made from the ones saved above.
   testWidgets('banner', (tester) async {
-    const names = ['journey-pct', 'phone-today', 'phone-train'];
+    const names = ['flight-k2-2', 'phone-today', 'win-3'];
     tester.view.physicalSize = const Size(1280, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -365,6 +425,7 @@ void main() {
 
   // Frames for the animation in the README, 20 per second.
   testWidgets('film', (tester) async {
+    await maps(tester);
     final app = await demo();
     tester.view.physicalSize = const Size(412, 892);
     tester.view.devicePixelRatio = 1;
@@ -392,18 +453,26 @@ void main() {
       await tester.tapAt(const Offset(206, 260));
       await roll(14);
     }
-    app.celebration.value = 'Goal reached!';
+    app.celebration.value = const Win(
+      'Goal reached',
+      number: 8214,
+      detail: '4 days in a row\nWalk 1,500 steps after 6 pm, +40 XP',
+      big: true,
+    );
     await roll(36);
     for (final tab in ['Reports', 'Train', 'Wellbeing', 'You']) {
       await tester.tap(find.text(tab).last);
       await roll(20);
     }
-    openJourney(tester.element(find.byType(Scaffold).last), Journey.all[2]);
-    await roll(95);
+    openJourney(
+      tester.element(find.byType(Scaffold).last),
+      Journey.byId('k2')!,
+    );
+    await roll(120);
     await tester.pageBack();
     await tester.pumpAndSettle();
     openJourney(tester.element(find.byType(Scaffold).last), Journey.all.last);
-    await roll(90);
+    await roll(70);
     await tester.pumpAndSettle();
   });
 
@@ -411,7 +480,12 @@ void main() {
     final app = await demo(theme: 'light', accent: '3');
     await open(tester, app, 1400);
     await save(tester, '8-light');
-    app.celebration.value = 'Goal reached!';
+    app.celebration.value = const Win(
+      'Goal reached',
+      number: 8214,
+      detail: '4 days in a row\nWalk 1,500 steps after 6 pm, +40 XP',
+      big: true,
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1100));
     await save(tester, '9-celebrate');

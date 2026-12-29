@@ -12,6 +12,7 @@ import 'services/workout_tracker.dart';
 import 'ui/screens/wellbeing.dart';
 import 'ui/screens/onboarding.dart';
 import 'ui/screens/reports.dart';
+import 'ui/screens/share_card.dart';
 import 'ui/screens/today.dart';
 import 'ui/screens/workouts.dart';
 import 'ui/screens/you.dart';
@@ -109,8 +110,14 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) => Celebrate(
-    message: widget.tracker.app.celebration,
+    win: widget.tracker.app.celebration,
+    onShare: () => Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const ShareScreen()),
+    ),
     child: Scaffold(
+      // Pages scroll on under the floating bar.
+      extendBody: true,
       body: switch (_tab) {
         0 => TodayScreen(
           updater: widget.updater,

@@ -14,6 +14,7 @@ import 'logic/metrics.dart';
 import 'logic/plans.dart';
 import 'logic/quests.dart';
 import 'logic/recommend.dart';
+import 'logic/win.dart';
 import 'logic/rewards.dart';
 import 'services/backup.dart';
 import 'services/cloud_backup.dart';
@@ -48,7 +49,7 @@ class AppState extends ChangeNotifier {
   Map<(String, String), int> _quests = {};
 
   /// Set when something worth celebrating happens; the home screen shows it.
-  final celebration = ValueNotifier<String?>(null);
+  final celebration = ValueNotifier<Win?>(null);
   Map<String, String> _settings = {};
 
   StepAccess access = StepAccess.unknown;
@@ -102,8 +103,12 @@ class AppState extends ChangeNotifier {
     if (!identical(session, nextSession)) return;
     await set('plan_done', '${planDone + 1}');
     celebration.value = nextSession == null
-        ? 'You finished ${plan!.name}!'
-        : '${session.name} done';
+        ? Win(
+            'You finished ${plan!.name}',
+            detail: 'All ${plan!.sessions.length} sessions done.',
+            big: true,
+          )
+        : Win('${session.name} done', detail: 'Next: ${nextSession!.name}');
   }
 
   // --- Levels and quests ----------------------------------------------------
@@ -143,19 +148,38 @@ class AppState extends ChangeNotifier {
     if (!onboarded) return;
     final today = dayKey(DateTime.now());
     final f = facts;
-    final wins = <String>[];
+    final wins = <Win>[], xp = <String>[];
     for (final q in Quest.forDay(dayOf(DateTime.now()))) {
       if (questDone(q) || q.progress(f) < 1) continue;
       _quests[(today, q.id)] = q.xp;
       await db.putQuest(today, q.id, q.xp);
-      wins.add('${q.title}  +${q.xp} XP');
+      wins.add(Win(q.title, detail: 'Quest done, +${q.xp} XP'));
+      xp.add('${q.title}, +${q.xp} XP');
     }
     if (f.steps >= f.goal && _settings['celebrated'] != today) {
       _settings['celebrated'] = today;
       await db.setSetting('celebrated', today);
-      wins.insert(0, 'Goal reached!');
+      final days = history.currentStreak(DateTime.now());
+      wins.insert(
+        0,
+        Win(
+          'Goal reached',
+          number: f.steps,
+          detail: [
+            if (days > 1) '$days days in a row',
+            // Quests finished along with it would go unseen otherwise.
+            ...xp,
+          ].join('\n'),
+          big: true,
+        ),
+      );
     }
     if (journey case final j?) {
+      if (journeyKm >= j.km && !finishedJourneys.contains(j.id)) {
+        final all = [...finishedJourneys, j.id].join(',');
+        _settings['journeys_done'] = all;
+        await db.setSetting('journeys_done', all);
+      }
       final reached = j.stops.where((s) => s.km > 0 && s.km <= journeyKm);
       final mark = '${j.id}:${reached.length}';
       final seen = _settings['journey_seen'];
@@ -164,18 +188,43 @@ class AppState extends ChangeNotifier {
         await db.setSetting('journey_seen', mark);
         // Silent the first time, when the journey was already under way.
         if (reached.isNotEmpty && seen != null && seen.startsWith('${j.id}:')) {
-          wins.add('You reached ${reached.last.name}!');
+          wins.add(
+            Win(
+              reached.last.name,
+              detail: 'You got there on foot: ${j.name}',
+              big: true,
+            ),
+          );
         }
       }
     }
     if (wins.isEmpty) return;
-    celebration.value = wins.first;
+    celebration.value = wins.where((w) => w.big).firstOrNull ?? wins.first;
     notifyListeners();
   }
 
   // --- Journey --------------------------------------------------------------
 
   Journey? get journey => Journey.byId(_settings['journey']);
+
+  /// The ids of journeys walked to the end.
+  Set<String> get finishedJourneys => {
+    for (final id in (_settings['journeys_done'] ?? '').split(','))
+      if (id.isNotEmpty) id,
+  };
+
+  /// Kilometres on an ordinary day, from the last four weeks.
+  double get usualKm {
+    final now = DateTime.now();
+    final days = history
+        .range(addDays(now, -28), dayOf(now))
+        .where((d) => d.steps > 0)
+        .toList();
+    final steps = days.isEmpty
+        ? history.goalOn(now)
+        : days.fold(0, (a, d) => a + d.steps) / days.length;
+    return math.max(.5, body.distanceM(steps.round()) / 1000);
+  }
 
   DateTime? get journeyStart {
     final s = _settings['journey_start'];

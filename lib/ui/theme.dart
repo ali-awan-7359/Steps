@@ -86,17 +86,35 @@ ThemeData buildTheme(int index, Brightness brightness, {bool black = false}) {
         : const Color(0xFFE4DFD5),
     outlineVariant: dark ? const Color(0xFF35312D) : const Color(0xFFDDD7CB),
     secondaryContainer: dark
-        ? Color.lerp(card, accent.color, .22)
-        : Color.lerp(Colors.white, accent.color, .2),
+        ? const Color(0xFF35312D)
+        : const Color(0xFFEAE5DB),
     onSecondaryContainer: dark
-        ? accent.color
-        : Color.lerp(accent.color, Colors.black, .55),
+        ? const Color(0xFFF7F3EC)
+        : const Color(0xFF1B1917),
   );
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+  // Fields are soft blocks; only the one in use has a line.
+  // An underline border keeps the label inside the block.
+  UnderlineInputBorder field(Color? line) => UnderlineInputBorder(
+    borderRadius: BorderRadius.circular(16),
+    borderSide: line == null
+        ? BorderSide.none
+        : BorderSide(color: line, width: 2),
+  );
   const buttonText = TextStyle(
     fontFamily: 'Archivo',
     fontSize: 16,
     fontWeight: FontWeight.w600,
+  );
+  final fields = InputDecorationTheme(
+    filled: true,
+    fillColor: dark ? const Color(0xFF2C2926) : const Color(0xFFEFEBE2),
+    border: field(null),
+    enabledBorder: field(null),
+    focusedBorder: field(scheme.primary),
+    errorBorder: field(scheme.error),
+    focusedErrorBorder: field(scheme.error),
+    floatingLabelStyle: TextStyle(color: scheme.onSurfaceVariant),
   );
   return ThemeData(
     colorScheme: scheme,
@@ -126,15 +144,47 @@ ThemeData buildTheme(int index, Brightness brightness, {bool black = false}) {
         shape: shape,
         textStyle: buttonText,
         minimumSize: const Size(48, 48),
+        foregroundColor: scheme.onSurface,
+        side: BorderSide(color: scheme.outlineVariant, width: 1.5),
       ),
     ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: card,
-      height: 72,
-      indicatorColor: scheme.secondaryContainer,
+    inputDecorationTheme: fields,
+    dropdownMenuTheme: DropdownMenuThemeData(inputDecorationTheme: fields),
+    switchTheme: SwitchThemeData(
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? accent.color
+            : scheme.surfaceContainerHighest,
+      ),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? onAccent
+            : scheme.onSurfaceVariant,
+      ),
     ),
-    inputDecorationTheme: const InputDecorationTheme(
-      border: OutlineInputBorder(),
+    chipTheme: ChipThemeData(
+      backgroundColor: scheme.secondaryContainer,
+      side: BorderSide.none,
+      shape: const StadiumBorder(),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      labelStyle: TextStyle(
+        fontFamily: 'Archivo',
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: scheme.onSecondaryContainer,
+      ),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+      ),
+      dragHandleColor: scheme.outlineVariant,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

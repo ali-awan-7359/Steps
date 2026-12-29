@@ -19,7 +19,10 @@ import 'package:steps/services/workout_tracker.dart';
 import 'package:steps/ui/theme.dart';
 import 'package:steps/ui/widgets/touch.dart';
 
+import 'package:steps/logic/journey_map.dart';
 import 'package:steps/logic/journeys.dart';
+import 'package:steps/logic/win.dart';
+import 'package:steps/ui/widgets/celebrate.dart';
 import 'package:steps/ui/screens/journeys.dart';
 import 'package:steps/ui/widgets/edit_steps.dart';
 import 'package:steps/ui/widgets/journey_scene.dart';
@@ -263,7 +266,7 @@ void main() {
       LogEntry(kind: LogKind.mood, at: DateTime.now(), value: 5),
     );
     await app.resume();
-    expect(app.celebration.value, 'Goal reached!');
+    expect(app.celebration.value?.title, 'Goal reached');
     final finished = app.questsFinished;
     expect(finished, greaterThan(0));
     app.celebration.value = null;
@@ -377,10 +380,70 @@ void main() {
     expect(app.celebration.value, isNotNull);
     app.celebration.value = null;
     await app.adjustSteps(hour, 14000);
-    expect(app.celebration.value, 'You reached Rafina!');
+    expect(app.celebration.value?.title, 'Rafina');
     app.celebration.value = null;
     await app.adjustSteps(hour, 10);
     expect(app.celebration.value, isNull);
+  });
+
+  test('a journey walked to the end is remembered', () async {
+    await app.set('onboarded', '1');
+    await app.set('journey_start', dayKey(DateTime.now()));
+    await app.set('journey', 'snowdon');
+    await app.resume();
+    expect(app.finishedJourneys, isEmpty);
+    await app.adjustSteps(hourOf(DateTime.now()), 25000);
+    expect(app.finishedJourneys, {'snowdon'});
+    await app.set('journey', 'k2');
+    expect(app.finishedJourneys, {'snowdon'});
+  });
+
+  testWidgets('every journey has its real ground', (tester) async {
+    for (final j in Journey.all.where((j) => !j.onMoon)) {
+      final m = (await tester.runAsync(() => JourneyMap.load(j)))!;
+      expect(m.z, hasLength((m.cols + 1) * (m.rows + 1)), reason: j.id);
+      expect(m.route.first.$3, 0, reason: j.id);
+      expect(m.route.last.$3, closeTo(j.km, .01), reason: j.id);
+      for (var i = 1; i < m.route.length; i++) {
+        final (x, y, km) = m.route[i];
+        expect(km, greaterThanOrEqualTo(m.route[i - 1].$3), reason: j.id);
+        expect(x.abs(), lessThan(m.wide), reason: j.id);
+        expect(y.abs(), lessThan(m.high), reason: j.id);
+      }
+    }
+  });
+
+  testWidgets('a big win fills the screen and closes on a tap', (tester) async {
+    final win = ValueNotifier<Win?>(null);
+    addTearDown(win.dispose);
+    var shared = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(0, Brightness.dark),
+        home: Celebrate(
+          win: win,
+          onShare: () => shared++,
+          child: const Scaffold(body: Text('Home')),
+        ),
+      ),
+    );
+    win.value = const Win('Goal reached', number: 8000, big: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 2500));
+    expect(find.text('8,000'), findsOneWidget);
+    await tester.tap(find.text('Keep walking'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(win.value, isNull);
+    expect(find.text('Goal reached'), findsNothing);
+
+    win.value = const Win('Goal reached', number: 8000, big: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 2500));
+    await tester.tap(find.byTooltip('Share'));
+    await tester.pumpAndSettle();
+    expect(shared, 1);
+    expect(win.value, isNull);
   });
 
   testWidgets('a journey opens, turns and starts', (tester) async {
@@ -388,6 +451,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     for (final j in Journey.all) {
+      // Pictures are only decoded outside the test's own clock.
+      await tester.runAsync(() => JourneyMap.load(j));
       await app.set('journey', null);
       await tester.pumpWidget(
         AppScope(
@@ -401,6 +466,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.drag(find.byType(JourneyScene), const Offset(90, 0));
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: j.id);
       await tester.tap(find.text('Start this journey'));
       await tester.pumpAndSettle();
       expect(app.journey, j);

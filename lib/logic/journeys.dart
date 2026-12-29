@@ -48,6 +48,54 @@ class Journey {
 
   static const all = [
     Journey(
+      'snowdon',
+      'Up Snowdon',
+      'Llanberis to the top of Wales',
+      7.4,
+      'The highest mountain in Wales, Yr Wyddfa in Welsh, by the Llanberis '
+          'Path. It is the longest and gentlest way up and keeps close to the '
+          'mountain railway. From the top you can see Ireland on a clear day.',
+      [
+        Stop('Llanberis', 0, 53.1165, -4.1195, 110),
+        Stop('Halfway', 3.7, 53.0940, -4.0975, 450),
+        Stop('Clogwyn', 5.4, 53.0826, -4.0806, 750),
+        Stop('Summit of Snowdon', 7.4, 53.0685, -4.0762, 1085),
+      ],
+    ),
+    Journey(
+      'tongariro',
+      'Tongariro Crossing',
+      'Volcanoes, New Zealand',
+      20.2,
+      'New Zealand’s most famous day walk, over the shoulder of a living '
+          'volcano. The path climbs the Devil’s Staircase to Red Crater, runs '
+          'down loose ash to the Emerald Lakes, and ends in green forest.',
+      [
+        Stop('Mangatepopo', 0, -39.1446, 175.5822, 1120),
+        Stop('Soda Springs', 4.7, -39.1385, 175.6273, 1400),
+        Stop('Red Crater', 9.1, -39.1345, 175.6530, 1886),
+        Stop('Blue Lake', 10.3, -39.1268, 175.6601, 1730),
+        Stop('Ketetahi Shelter', 13.8, -39.1088, 175.6500, 1450),
+        Stop('Ketetahi', 20.2, -39.0826, 175.6680, 760),
+      ],
+    ),
+    Journey(
+      'manhattan',
+      'Manhattan, end to end',
+      'New York on foot',
+      21.6,
+      'From the harbour at the Battery up the whole length of the island: '
+          'Times Square, the edge of Central Park, Harlem, and the hills of '
+          'Inwood, where a last piece of the old forest still stands.',
+      [
+        Stop('The Battery', 0, 40.7040, -74.0137, 2),
+        Stop('Times Square', 6.7, 40.7580, -73.9855, 15),
+        Stop('Columbus Circle', 7.9, 40.7681, -73.9819, 23),
+        Stop('Apollo Theater, Harlem', 13.5, 40.8101, -73.9500, 9),
+        Stop('Inwood', 21.6, 40.8730, -73.9180, 8),
+      ],
+    ),
+    Journey(
       'marathon',
       'Marathon to Athens',
       'The original marathon',
@@ -63,6 +111,40 @@ class Journey {
         Stop('Pallini', 27, 38.003, 23.880, 150),
         Stop('Stavros', 31, 38.013, 23.835, 240),
         Stop('Panathenaic Stadium', 42.2, 37.968, 23.741, 80),
+      ],
+    ),
+    Journey(
+      'everest',
+      'Everest Base Camp',
+      'Lukla to the foot of Everest',
+      59,
+      'The classic trek through Sherpa country in Nepal: over swaying bridges '
+          'to Namche Bazaar, past the monastery at Tengboche, then up beside '
+          'the Khumbu Glacier to the camp where climbers begin.',
+      [
+        Stop('Lukla', 0, 27.6878, 86.7314, 2850),
+        Stop('Namche Bazaar', 18.9, 27.8042, 86.7098, 3440),
+        Stop('Tengboche', 28.6, 27.8358, 86.7646, 3870),
+        Stop('Dingboche', 41.7, 27.8935, 86.8309, 4410),
+        Stop('Lobuche', 50.5, 27.9481, 86.8101, 4940),
+        Stop('Gorak Shep', 55, 27.9807, 86.8289, 5160),
+        Stop('Everest Base Camp', 59, 27.9997, 86.8488, 5360),
+      ],
+    ),
+    Journey(
+      'k2',
+      'K2 Base Camp',
+      'The Baltoro Glacier, Pakistan',
+      89,
+      'From Askole, the last village, up the Baltoro Glacier in the Karakoram. '
+          'The granite Trango Towers line the way to Concordia, where four of '
+          'the world’s fourteen highest peaks stand around you.',
+      [
+        Stop('Askole', 0, 35.6819, 75.8179, 3040),
+        Stop('Paiju', 38.8, 35.6795, 76.1250, 3450),
+        Stop('Urdukas', 55.9, 35.7275, 76.2870, 4050),
+        Stop('Concordia', 78, 35.7416, 76.5119, 4600),
+        Stop('K2 Base Camp', 89, 35.8345, 76.5093, 5000),
       ],
     ),
     Journey(

@@ -7,11 +7,28 @@ import '../../logic/metrics.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/journey_scene.dart';
+import '../widgets/touch.dart';
 
 void openJourney(BuildContext context, Journey j) => Navigator.push(
   context,
   MaterialPageRoute<void>(builder: (_) => JourneyScreen(j)),
 );
+
+/// One decimal for short distances, where it matters.
+String _short(double v) => v < 100 && (v - v.round()).abs() >= .05
+    ? v.toStringAsFixed(1)
+    : fmtInt(v.round());
+
+/// Such as "3 days" or "5 weeks".
+String _time(int days) => days <= 1
+    ? 'about a day'
+    : days < 14
+    ? 'about $days days'
+    : days < 60
+    ? 'about ${(days / 7).round()} weeks'
+    : days < 700
+    ? 'about ${(days / 30.4).round()} months'
+    : 'about ${(days / 365).round()} years';
 
 class JourneysScreen extends StatelessWidget {
   const JourneysScreen({super.key});
@@ -19,46 +36,132 @@ class JourneysScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
+    final daily = app.usualKm;
+    final others = Journey.all.where((j) => j != app.journey).toList();
+    int days(Journey j) => (j.km / daily).ceil();
     return Scaffold(
       appBar: AppBar(title: const Text('Virtual journeys')),
       body: PageList(
         children: [
           const Note(
-            'Pick a famous route, and every step from then on moves you '
-            'along it.',
+            'Real walks at their real length. Pick one, and every step moves '
+            'you along it. Times are at your usual pace.',
           ),
-          for (final j in [
-            ?app.journey,
-            ...Journey.all.where((j) => j != app.journey),
+          if (app.journey case final j?) ...[
+            const _Heading('You are here'),
+            _JourneyCard(j, _time(days(j))),
+          ],
+          for (final (name, from, to) in const [
+            ('In a few days', 0, 7),
+            ('In a few weeks', 7, 45),
+            ('For the long run', 45, 1 << 30),
           ])
-            Panel(
-              onTap: () => openJourney(context, j),
-              title: j.name,
-              trailing: const Icon(Icons.chevron_right),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 8,
-                children: [
-                  Hero(
-                    tag: j.id,
-                    child: JourneyScene(
-                      journey: j,
-                      doneKm: app.journey == j ? app.journeyKm : null,
-                      height: 150,
-                      live: false,
-                    ),
-                  ),
-                  Text(
-                    '${j.detail}  ·  '
-                    '${fmtInt(app.units.distance(j.km * 1000).round())} '
-                    '${app.units.distanceUnit}',
-                  ),
-                  if (app.journey == j)
-                    ProgressBar(app.journeyKm / j.km, color: Hue.distance),
-                ],
-              ),
-            ),
+            if (others.where((j) => days(j) > from && days(j) <= to).toList()
+                case final list when list.isNotEmpty) ...[
+              _Heading(name),
+              for (final j in list) _JourneyCard(j, _time(days(j))),
+            ],
         ],
+      ),
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 21, fontVariations: wide),
+      ),
+    ),
+  );
+}
+
+class _JourneyCard extends StatelessWidget {
+  const _JourneyCard(this.journey, this.time);
+
+  final Journey journey;
+  final String time;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final c = Theme.of(context).colorScheme;
+    final j = journey, on = app.journey == j;
+    final km = app.units.distance(j.km * 1000);
+    return Bouncy(
+      scale: .98,
+      child: Material(
+        color: c.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => openJourney(context, j),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Hero(
+                  tag: j.id,
+                  child: JourneyScene(
+                    journey: j,
+                    doneKm: on ? app.journeyKm : null,
+                    height: 210,
+                    live: false,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 5,
+                  children: [
+                    Row(
+                      spacing: 8,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            j.name,
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontVariations: wide,
+                            ),
+                          ),
+                        ),
+                        if (app.finishedJourneys.contains(j.id))
+                          const Pill(Icons.check, 'Walked', Hue.time),
+                      ],
+                    ),
+                    Note(j.detail),
+                    Text(
+                      '${_short(km)} '
+                      '${app.units.distanceUnit}  ·  $time',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (on)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: ProgressBar(app.journeyKm / j.km),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -78,19 +181,10 @@ class _JourneyScreenState extends State<JourneyScreen> {
 
   Journey get j => widget.journey;
 
-  /// Steps on an ordinary day, from the last four weeks.
-  int _usual(AppState app) {
-    final now = DateTime.now();
-    final days = app.history
-        .range(addDays(now, -28), dayOf(now))
-        .where((d) => d.steps > 0)
-        .toList();
-    if (days.isEmpty) return app.history.goalOn(now);
-    return days.fold(0, (a, d) => a + d.steps) ~/ days.length;
-  }
-
   Future<void> _start(AppState app) async {
     if (app.journey != null &&
+        // A finished one is kept, so there is nothing to lose.
+        app.journeyKm < app.journey!.km &&
         !await confirm(
           context,
           title: 'Switch journey?',
@@ -122,10 +216,11 @@ class _JourneyScreenState extends State<JourneyScreen> {
     final on = app.journey == j;
     final done = on ? app.journeyKm : 0.0;
     final next = j.nextAfter(done);
-    final perDay = app.body.distanceM(_usual(app)) / 1000;
-    final days = ((j.km - done) / perDay).ceil();
-    String far(double km) =>
-        '${fmtInt(units.distance(km * 1000).round())} ${units.distanceUnit}';
+    final days = ((j.km - done) / app.usualKm).ceil();
+    String far(double km) {
+      return '${_short(units.distance(km * 1000))} ${units.distanceUnit}';
+    }
+
     String high(double m) => units.imperial
         ? '${fmtInt((m * 3.28084).round())} ft'
         : '${fmtInt(m.round())} m';
@@ -137,16 +232,24 @@ class _JourneyScreenState extends State<JourneyScreen> {
         children: [
           Column(
             children: [
-              Hero(
-                tag: j.id,
-                child: JourneyScene(
-                  journey: j,
-                  doneKm: on ? done : null,
-                  selected: _selected,
-                  height: 320,
+              // Past the page's margins, from edge to edge.
+              SizedBox(
+                height: 420,
+                child: OverflowBox(
+                  maxWidth: MediaQuery.sizeOf(context).width,
+                  child: Hero(
+                    tag: j.id,
+                    child: JourneyScene(
+                      journey: j,
+                      doneKm: on ? done : null,
+                      selected: _selected,
+                      height: 420,
+                    ),
+                  ),
                 ),
               ),
-              const Note('Drag to turn it. Tap to play it again.'),
+              const SizedBox(height: 8),
+              const Note('Drag to look around. Tap to fly the route again.'),
             ],
           ),
           if (on)
@@ -232,8 +335,13 @@ class _JourneyScreenState extends State<JourneyScreen> {
             ),
           ),
           const Note(
-            'Distances, heights and positions are approximate. Hills are drawn '
-            'taller than they are, and land beside the route is made up.',
+            'Real ground from satellites; low hills are drawn taller than they '
+            'are. Distances are approximate.\n\n'
+            'Pictures: Sentinel-2 cloudless by EOX, CC BY 4.0 (contains '
+            'modified Copernicus Sentinel data 2016 and 2017). Heights: '
+            'Terrain Tiles, from USGS, Copernicus EU-DEM and others. Paths: '
+            '© OpenStreetMap contributors. The Moon: NASA Scientific '
+            'Visualization Studio.',
           ),
           if (on)
             TextButton(

@@ -10,17 +10,11 @@ import '../../logic/dates.dart';
 import '../../logic/metrics.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/mood_face.dart';
 import '../widgets/progress_ring.dart';
 import '../widgets/rolling_number.dart';
+import '../widgets/segments.dart';
 import '../widgets/touch.dart';
-
-const _moods = [
-  (Icons.sentiment_very_dissatisfied, 'Awful'),
-  (Icons.sentiment_dissatisfied, 'Low'),
-  (Icons.sentiment_neutral, 'Okay'),
-  (Icons.sentiment_satisfied, 'Good'),
-  (Icons.sentiment_very_satisfied, 'Great'),
-];
 
 String _hm(Duration d) => '${d.inHours}h ${d.inMinutes % 60}m';
 
@@ -62,7 +56,7 @@ class WellbeingScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              for (final (i, (icon, label)) in _moods.indexed)
+              for (final (i, label) in moodNames.indexed)
                 Expanded(
                   child: InkResponse(
                     onTap: () {
@@ -80,18 +74,16 @@ class WellbeingScreen extends StatelessWidget {
                       selected: today?.value == i + 1,
                       button: true,
                       child: Column(
-                        spacing: 4,
+                        spacing: 10,
                         children: [
                           AnimatedScale(
-                            scale: today?.value == i + 1 ? 1.25 : 1,
+                            scale: today?.value == i + 1 ? 1.18 : 1,
                             duration: const Duration(milliseconds: 350),
-                            curve: Curves.elasticOut,
-                            child: Icon(
-                              icon,
-                              size: 38,
-                              color: today?.value == i + 1
-                                  ? Hue.mood
-                                  : c.onSurfaceVariant,
+                            curve: Curves.easeOutBack,
+                            child: MoodFace(
+                              i + 1,
+                              size: 46,
+                              faded: today != null && today.value != i + 1,
                             ),
                           ),
                           Text(label, style: const TextStyle(fontSize: 12)),
@@ -107,11 +99,9 @@ class WellbeingScreen extends StatelessWidget {
               final m = on(d);
               return m == null
                   ? Icon(Icons.remove, color: c.outlineVariant)
-                  : Icon(
-                      _moods[(m.value.round() - 1).clamp(0, 4)].$1,
-                      color: Hue.mood,
-                      semanticLabel:
-                          _moods[(m.value.round() - 1).clamp(0, 4)].$2,
+                  : Semantics(
+                      label: moodNames[(m.value.round() - 1).clamp(0, 4)],
+                      child: MoodFace(m.value.round(), size: 26),
                     );
             }),
         ],
@@ -568,14 +558,10 @@ class _FastPanelState extends State<_FastPanel> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: [
-                SegmentedButton<int>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final h in _lengths)
-                      ButtonSegment(value: h, label: Text('$h hours')),
-                  ],
-                  selected: {_hours},
-                  onSelectionChanged: (s) => setState(() => _hours = s.first),
+                Segments(
+                  items: {for (final h in _lengths) h: '$h hours'},
+                  value: _hours,
+                  onChanged: (h) => setState(() => _hours = h),
                 ),
                 FilledButton(
                   style: FilledButton.styleFrom(

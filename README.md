@@ -15,21 +15,29 @@ A free step counter and walking companion for Android and iPhone. **No ads, no
 account, no subscription.** What other pedometers charge for is simply included.
 
 <p align="center">
-  <img src="docs/media/teaser.gif" alt="The app in motion: the daily ring, reports, water, and 3D journeys" width="760">
+  <img src="docs/media/teaser.gif" alt="The app in motion: the step dial, reaching a goal, and flying along the route to K2" width="760">
 </p>
 
 ## Walk somewhere famous
 
-Your everyday steps carry you along the Camino, Hadrian’s Wall, the Pacific Crest
-Trail or right around the Moon. Every journey is a little 3D model you can spin,
-with the real stops along the way and how many days it takes at your pace.
+Climb Snowdon in a couple of days, cross Manhattan in four, or take two weeks to
+the foot of K2. Every journey is the **real place in 3D**, made from satellite
+pictures, measured heights and the actual path. The camera flies you along it, and
+every step you take moves you on.
+
+| In a few days | In a few weeks | For the long run |
+|---|---|---|
+| Up Snowdon, 7 km | Marathon to Athens, 42 km | Camino Francés, 780 km |
+| Tongariro Crossing, 20 km | Everest Base Camp, 59 km | Britain, end to end, 1,407 km |
+| Manhattan, end to end, 22 km | K2 Base Camp, 89 km | Pacific Crest Trail, 4,270 km |
+| | Hadrian’s Wall Path, 135 km | Around the Moon, 10,921 km |
 
 <p align="center">
-  <img src="docs/media/journey-camino.png" alt="The Camino Francés as a 3D landscape" width="260">
+  <img src="docs/media/journey-k2.png" alt="Flying up the Baltoro Glacier to Concordia on the way to K2" width="260">
   &nbsp;&nbsp;
   <img src="docs/media/journey-moon.png" alt="The route around the Moon" width="260">
   &nbsp;&nbsp;
-  <img src="docs/media/goal.png" alt="A recommended goal of 7,000 steps" width="260">
+  <img src="docs/media/journey-tongariro.png" alt="The Tongariro Crossing over its volcanoes" width="260">
 </p>
 
 ## A look around
@@ -77,6 +85,8 @@ Days that already have more steps in the app are never lowered.
 - **A goal that fits you**, worked out from your height, weight and activity
 - **Step counting** from the phone's own low-power sensor, with distance,
   calories, active time and an hourly chart
+- **A dial that is alive**: a mark for every percent of your goal, a wave when you
+  walk, and a dot for where you usually are by now
 - **Fix any hour yourself**: forgot your phone? Edit the steps by date and time
 - **Race your usual day**: see whether you are ahead, and where today is heading
 - **Quests, levels and badges**: three small quests a day, XP and 24 badges
@@ -88,7 +98,7 @@ Days that already have more steps in the app are never lowered.
   tells you when to speed up and slow down
 - **Wellbeing**: water (also straight from the notification), sleep, mood, fasting, weight and BMI, heart rate and body
   measurements
-- **Six virtual journeys** in 3D
+- **Eleven virtual journeys** at their real length, over real ground in 3D
 - **Daily backup to your own Google Drive**, without giving the app access to your
   account, plus backup files and CSV export
 - **Shareable day card**, goals with streaks and reminders
@@ -172,6 +182,20 @@ starts; that request carries no personal data. Health Connect is used only if yo
 connect it, and stays on the phone. Map images come from OpenStreetMap, which
 therefore sees the area you view when a route is on screen. On Android, the
 system's own backup may include the app's data if you have it switched on.
+
+## Credits
+
+The ground under the journeys is stored in the app, so it works offline. It is made
+by `tool/journey_maps.py` from:
+
+- Pictures: [Sentinel-2 cloudless](https://cloudless.eox.at) by EOX IT Services
+  GmbH (contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0
+- Heights: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), from USGS
+  3DEP, SRTM and GMTED2010, Copernicus EU-DEM and
+  [others](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)
+- Paths: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
+  ODbL
+- The Moon: NASA’s Scientific Visualization Studio, CGI Moon Kit
 
 ## How it fits together
 

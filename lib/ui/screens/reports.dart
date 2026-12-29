@@ -11,6 +11,7 @@ import '../widgets/bar_chart.dart';
 import '../widgets/common.dart';
 import '../widgets/heatmap.dart';
 import '../widgets/rolling_number.dart';
+import '../widgets/segments.dart';
 
 enum Period { day, week, month, year }
 
@@ -81,17 +82,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
       appBar: AppBar(title: const Text('Reports')),
       body: PageList(
         children: [
-          SegmentedButton<Period>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: Period.day, label: Text('Day')),
-              ButtonSegment(value: Period.week, label: Text('Week')),
-              ButtonSegment(value: Period.month, label: Text('Month')),
-              ButtonSegment(value: Period.year, label: Text('Year')),
-            ],
-            selected: {_period},
-            onSelectionChanged: (s) => setState(() {
-              _period = s.first;
+          Segments(
+            items: const {
+              Period.day: 'Day',
+              Period.week: 'Week',
+              Period.month: 'Month',
+              Period.year: 'Year',
+            },
+            value: _period,
+            onChanged: (v) => setState(() {
+              _period = v;
               _back = 0;
             }),
           ),
@@ -134,7 +134,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             fmtInt(total),
                             style: const TextStyle(
                               fontSize: 42,
-                              fontWeight: FontWeight.w800,
+                              fontVariations: wide,
                             ),
                           ),
                         ),
