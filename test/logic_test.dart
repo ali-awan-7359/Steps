@@ -238,6 +238,65 @@ void main() {
     });
   });
 
+  group('finding an update', () {
+    late HttpServer server;
+    late HttpClient http;
+    final asked = <String>[];
+    const good =
+        '{"tag_name":"v9.0.0","body":"New","assets":[{"name":"a.apk",'
+        '"size":5,"digest":"sha256:ab","browser_download_url":"https://x/a"}]}';
+
+    setUp(() async {
+      asked.clear();
+      http = HttpClient();
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((r) {
+        asked.add(r.uri.path);
+        switch (r.uri.path) {
+          case '/good':
+            r.response.write(good);
+          case '/busy':
+            r.response
+              ..statusCode = 403
+              ..headers.set('x-ratelimit-remaining', '0')
+              ..headers.set('x-ratelimit-reset', '1798581969');
+          default:
+            r.response.statusCode = 404;
+        }
+        r.response.close();
+      });
+    });
+    tearDown(() async {
+      http.close(force: true);
+      await server.close(force: true);
+    });
+    Future<Release?> ask(List<String> paths) => findRelease(http, [
+      for (final p in paths) Uri.parse('http://127.0.0.1:${server.port}/$p'),
+    ]);
+
+    test('asks no further once it has an answer', () async {
+      expect((await ask(['good', 'busy']))!.version, '9.0.0');
+      expect(asked, ['/good']);
+    });
+    test('goes on when a source is missing or busy', () async {
+      expect((await ask(['none', 'good']))!.version, '9.0.0');
+      expect((await ask(['busy', 'good']))!.version, '9.0.0');
+      expect(await ask(['none']), isNull);
+    });
+    test('says until when it has to wait', () async {
+      await expectLater(
+        ask(['none', 'busy']),
+        throwsA(
+          isA<BusyException>().having(
+            (e) => e.until!.millisecondsSinceEpoch,
+            'until',
+            1798581969000,
+          ),
+        ),
+      );
+    });
+  });
+
   test('journeys run from start to finish', () {
     for (final j in Journey.all) {
       expect(j.stops.first.km, 0, reason: j.id);

@@ -46,6 +46,51 @@ class Release {
   }
 }
 
+/// The server is busy with this internet connection until [until].
+class BusyException implements Exception {
+  const BusyException(this.until);
+
+  final DateTime? until;
+}
+
+/// Asks each of [sources] in turn for the latest release, until one answers.
+/// Returns null when there is none that can be installed.
+Future<Release?> findRelease(HttpClient http, List<Uri> sources) async {
+  Exception? trouble;
+  for (final source in sources) {
+    try {
+      final request = await http.getUrl(source);
+      request.headers.set(HttpHeaders.userAgentHeader, 'Steps-app');
+      final response = await request.close().timeout(
+        const Duration(seconds: 20),
+      );
+      final body = await utf8.decodeStream(response);
+      if (response.statusCode == HttpStatus.notFound) continue;
+      if (response.statusCode != HttpStatus.ok) {
+        final reset = int.tryParse(
+          response.headers.value('x-ratelimit-reset') ?? '',
+        );
+        final empty = response.headers.value('x-ratelimit-remaining') == '0';
+        throw empty || response.statusCode == HttpStatus.tooManyRequests
+            ? BusyException(
+                reset == null
+                    ? null
+                    : DateTime.fromMillisecondsSinceEpoch(reset * 1000),
+              )
+            : HttpException('Status ${response.statusCode}');
+      }
+      final json = jsonDecode(body);
+      if (json is Map<String, dynamic>) {
+        if (Release.fromGitHub(json) case final r?) return r;
+      }
+    } on Exception catch (e) {
+      trouble = e;
+    }
+  }
+  if (trouble != null) throw trouble;
+  return null;
+}
+
 /// Whether [a] is a later version than [b], comparing number by number.
 bool isNewer(String a, String b) {
   List<int> parts(String v) => [
@@ -65,10 +110,17 @@ enum UpdateStage { idle, checking, current, available, downloading, installing }
 /// update that is not signed with the same key as the installed app.
 class Updater extends ChangeNotifier {
   static const _channel = MethodChannel('steps/updater');
-  static final _latest = Uri.https(
-    'api.github.com',
-    '/repos/ali-awan-7359/Steps/releases/latest',
-  );
+
+  /// First a small file published with every version. GitHub's own answer comes
+  /// second: it allows only 60 questions an hour from one internet connection,
+  /// which a whole household or mobile network may share.
+  static final _sources = [
+    Uri.https(
+      'github.com',
+      '/ali-awan-7359/Steps/releases/latest/download/update.json',
+    ),
+    Uri.https('api.github.com', '/repos/ali-awan-7359/Steps/releases/latest'),
+  ];
 
   UpdateStage stage = UpdateStage.idle;
   Release? release;
@@ -94,24 +146,20 @@ class Updater extends ChangeNotifier {
     final http = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
       installed = await _channel.invokeMethod<String>('version') ?? '';
-      final request = await http.getUrl(_latest);
-      request.headers
-        ..set(HttpHeaders.acceptHeader, 'application/vnd.github+json')
-        ..set(HttpHeaders.userAgentHeader, 'Steps-app');
-      final response = await request.close();
-      final body = await utf8.decodeStream(response);
-      if (response.statusCode == 404) return _set(UpdateStage.current);
-      if (response.statusCode != 200) {
-        return _set(
-          UpdateStage.idle,
-          problem: 'GitHub did not answer properly. Try again later.',
-        );
-      }
-      release = Release.fromGitHub(jsonDecode(body) as Map<String, dynamic>);
+      release = await findRelease(http, _sources);
       _set(
         release != null && isNewer(release!.version, installed)
             ? UpdateStage.available
             : UpdateStage.current,
+      );
+    } on BusyException catch (e) {
+      final wait = e.until?.difference(DateTime.now()).inMinutes ?? 59;
+      _set(
+        UpdateStage.idle,
+        problem:
+            'GitHub is limiting this internet connection. Try again in '
+            '${wait.clamp(0, 59) + 1} min, or switch between Wi-Fi and '
+            'mobile data.',
       );
     } on Exception {
       _set(

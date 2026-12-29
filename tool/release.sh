@@ -34,5 +34,19 @@ TOOLS="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)"
   fail "the APK has the wrong version"
 
 cp "$APK" "build/steps-$VERSION.apk"
-gh release create "$TAG" "build/steps-$VERSION.apk" --target "$(git rev-parse HEAD)" \
+
+# What the app reads to find this version, in the shape of GitHub's own answer.
+python3 - "$TAG" "$NOTES" "build/steps-$VERSION.apk" > build/update.json <<'PY'
+import hashlib, json, os, sys
+tag, notes, apk = sys.argv[1:]
+name = os.path.basename(apk)
+print(json.dumps({"tag_name": tag, "body": notes, "assets": [{
+    "name": name,
+    "size": os.path.getsize(apk),
+    "digest": "sha256:" + hashlib.sha256(open(apk, "rb").read()).hexdigest(),
+    "browser_download_url": f"https://github.com/ali-awan-7359/Steps/releases/download/{tag}/{name}",
+}]}))
+PY
+
+gh release create "$TAG" "build/steps-$VERSION.apk" build/update.json --target "$(git rev-parse HEAD)" \
   --title "Steps $VERSION" --notes "$NOTES"
