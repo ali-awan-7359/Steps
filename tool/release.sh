@@ -26,10 +26,11 @@ flutter analyze
 flutter test
 flutter build apk --release --target-platform android-arm64
 
+# No `grep -q` here: it stops reading early, which pipefail reports as an error.
 TOOLS="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)"
-"$TOOLS/apksigner" verify --print-certs "$APK" 2>/dev/null | grep -q "SHA-256 digest: $SIGNER" ||
+"$TOOLS/apksigner" verify --print-certs "$APK" 2>/dev/null | grep "SHA-256 digest: $SIGNER" >/dev/null ||
   fail "the APK is not signed with the usual key"
-"$TOOLS/aapt2" dump badging "$APK" | grep -q "versionName='$VERSION'" ||
+"$TOOLS/aapt2" dump badging "$APK" | grep "versionName='$VERSION'" >/dev/null ||
   fail "the APK has the wrong version"
 
 cp "$APK" "build/steps-$VERSION.apk"

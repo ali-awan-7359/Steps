@@ -4,6 +4,21 @@ A free step counter and walking companion for Android and iPhone. No ads, no
 account, no subscription: the features that pedometer apps usually charge for are
 simply included.
 
+## Download
+
+**[Get the latest Android version](https://github.com/ali-awan-7359/Steps/releases/latest)**:
+download the `.apk` file under *Assets* and open it on your phone. Android asks you
+to allow installs from your browser or file manager the first time.
+
+After that the app updates itself: it looks for a new version when it starts, and
+*You > Settings > Check for updates* does so at any time. Version 1.0 has no
+updater, so install 1.1 over it by hand; your steps are kept.
+
+To bring in earlier steps from Samsung Health, let Samsung Health share with
+Health Connect in its settings, then use *You > Settings > Connect* in this app.
+
+For iPhone, see [below](#iphone).
+
 ## Features
 
 - **Step counting** from the phone's own low-power sensor, with distance,
