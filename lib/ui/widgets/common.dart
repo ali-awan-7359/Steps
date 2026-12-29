@@ -358,9 +358,20 @@ class Note extends StatelessWidget {
   );
 }
 
-void toast(BuildContext context, String message) =>
+/// Shows a short message. With [undo], it offers to take the action back.
+void toast(BuildContext context, String message, {VoidCallback? undo}) =>
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 4),
+          persist: false,
+          action: undo == null
+              ? null
+              : SnackBarAction(label: 'Undo', onPressed: undo),
+        ),
+      );
 
 Future<bool> confirm(
   BuildContext context, {

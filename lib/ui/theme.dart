@@ -136,6 +136,18 @@ ThemeData buildTheme(int index, Brightness brightness, {bool black = false}) {
     inputDecorationTheme: const InputDecorationTheme(
       border: OutlineInputBorder(),
     ),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: dark ? const Color(0xFF35312D) : const Color(0xFF1B1917),
+      contentTextStyle: const TextStyle(
+        fontFamily: 'Archivo',
+        fontSize: 15,
+        fontWeight: FontWeight.w500,
+        color: Color(0xFFF7F3EC),
+      ),
+      actionTextColor: accent.color,
+      elevation: 0,
+      shape: shape,
+    ),
   );
 }

@@ -55,7 +55,8 @@ to allow installs from your browser or file manager the first time.
 
 After that the app updates itself: it looks for a new version when it starts, and
 *You > Settings > Check for updates* does so at any time. Version 1.0 has no
-updater, so install a newer version over it by hand; your steps are kept.
+updater, and the one in 1.1 and 1.2 is slow and gives up on a weak connection. If
+that happens, install a newer version over it by hand once; your steps are kept.
 
 For iPhone, see [below](#iphone).
 

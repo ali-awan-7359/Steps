@@ -6,6 +6,7 @@ import '../../logic/coach.dart';
 import '../../logic/dates.dart';
 import '../../logic/metrics.dart';
 import '../../logic/quests.dart';
+import '../../logic/recommend.dart';
 import '../../services/updater.dart';
 import '../theme.dart';
 import '../widgets/bar_chart.dart';
@@ -13,6 +14,8 @@ import '../widgets/common.dart';
 import '../widgets/edit_steps.dart';
 import '../widgets/pace_chart.dart';
 import '../widgets/progress_ring.dart';
+import '../widgets/rolling_number.dart';
+import '../widgets/step_burst.dart';
 import '../widgets/support.dart';
 import '../widgets/touch.dart';
 import '../widgets/update_card.dart';
@@ -222,7 +225,8 @@ class TodayScreen extends StatelessWidget {
                     ? 'Counting is paused'
                     : left <= 0
                     ? 'Goal reached!'
-                    : '${fmtInt(left)} to go',
+                    : '${fmtInt(left)} to go  ·  '
+                          '${walkingMinutes(left)} min walk',
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w600,
@@ -490,50 +494,52 @@ class _HeroRingState extends State<_HeroRing> {
       child: Bouncy(
         child: GestureDetector(
           onTap: _next,
-          child: ProgressRing(
-            fraction: steps / goal,
-            size: 272,
-            stroke: 26,
-            child: AnimatedSwitcher(
-              duration: Duration(milliseconds: still ? 0 : 380),
-              switchInCurve: Curves.easeOutBack,
-              transitionBuilder: (child, a) => ScaleTransition(
-                scale: a,
-                child: FadeTransition(opacity: a, child: child),
-              ),
-              child: Column(
-                key: ValueKey(_face),
-                children: [
-                  Icon(icon, color: c.primary, size: 30),
-                  if (number != null)
-                    Text(number, style: big)
-                  else
-                    TweenAnimationBuilder(
-                      tween: IntTween(begin: 0, end: steps),
-                      duration: Duration(milliseconds: still ? 0 : 900),
-                      curve: Curves.easeOutCubic,
-                      builder: (_, v, _) => Text(fmtInt(v), style: big),
+          onLongPress: () {
+            HapticFeedback.mediumImpact();
+            editSteps(context);
+          },
+          child: StepBurst(
+            steps: steps,
+            child: ProgressRing(
+              fraction: steps / goal,
+              size: 272,
+              stroke: 26,
+              child: AnimatedSwitcher(
+                duration: Duration(milliseconds: still ? 0 : 380),
+                switchInCurve: Curves.easeOutBack,
+                transitionBuilder: (child, a) => ScaleTransition(
+                  scale: a,
+                  child: FadeTransition(opacity: a, child: child),
+                ),
+                child: Column(
+                  key: ValueKey(_face),
+                  children: [
+                    Icon(icon, color: c.primary, size: 30),
+                    if (number != null)
+                      Text(number, style: big)
+                    else
+                      RollingNumber(fmtInt(steps), style: big),
+                    Text(
+                      below,
+                      style: TextStyle(fontSize: 17, color: c.onSurfaceVariant),
                     ),
-                  Text(
-                    below,
-                    style: TextStyle(fontSize: 17, color: c.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    spacing: 5,
-                    children: [
-                      for (var i = 0; i < 4; i++)
-                        Container(
-                          width: i == _face ? 14 : 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: i == _face ? c.primary : c.outlineVariant,
-                            borderRadius: BorderRadius.circular(3),
+                    const SizedBox(height: 8),
+                    Row(
+                      spacing: 5,
+                      children: [
+                        for (var i = 0; i < 4; i++)
+                          Container(
+                            width: i == _face ? 14 : 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: i == _face ? c.primary : c.outlineVariant,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -81,8 +81,17 @@ class _EditStepsSheetState extends State<EditStepsSheet> {
       setState(() => _error = 'Enter a number from 0 to ${fmtInt(_most)}');
       return;
     }
+    final by = v - _shown, hour = _hour;
+    if (by != 0) {
+      HapticFeedback.mediumImpact();
+      toast(
+        context,
+        by > 0 ? '${fmtInt(by)} steps added' : '${fmtInt(-by)} steps removed',
+        undo: () => app.adjustSteps(hour, -by),
+      );
+    }
     Navigator.pop(context);
-    if (v != _shown) await app.adjustSteps(_hour, v - _shown);
+    if (by != 0) await app.adjustSteps(hour, by);
   }
 
   Future<void> _undo(AppState app) async {

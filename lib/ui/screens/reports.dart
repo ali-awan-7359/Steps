@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
@@ -9,6 +10,7 @@ import '../theme.dart';
 import '../widgets/bar_chart.dart';
 import '../widgets/common.dart';
 import '../widgets/heatmap.dart';
+import '../widgets/rolling_number.dart';
 
 enum Period { day, week, month, year }
 
@@ -66,6 +68,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final met = recorded.where((d) => h.metGoal(d.day)).length;
     final notes = insights(h, now);
 
+    void Function()? turn(bool can, int by) => can
+        ? () {
+            HapticFeedback.selectionClick();
+            setState(() => _back += by);
+          }
+        : null;
+    final earlier = turn(h.firstDay != null && from.isAfter(h.firstDay!), 1);
+    final later = turn(_back > 0, -1);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Reports')),
       body: PageList(
@@ -89,9 +100,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               IconButton(
                 tooltip: 'Earlier',
                 icon: const Icon(Icons.chevron_left),
-                onPressed: h.firstDay == null || !from.isAfter(h.firstDay!)
-                    ? null
-                    : () => setState(() => _back++),
+                onPressed: earlier,
               ),
               Expanded(
                 child: Text(
@@ -103,37 +112,44 @@ class _ReportsScreenState extends State<ReportsScreen> {
               IconButton(
                 tooltip: 'Later',
                 icon: const Icon(Icons.chevron_right),
-                onPressed: _back == 0 ? null : () => setState(() => _back--),
+                onPressed: later,
               ),
             ],
           ),
-          Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  spacing: 8,
-                  children: [
-                    Flexible(
-                      child: FittedBox(
-                        child: Text(
-                          fmtInt(total),
-                          style: const TextStyle(
-                            fontSize: 42,
-                            fontWeight: FontWeight.w800,
+          _Swipe(
+            onEarlier: earlier,
+            onLater: later,
+            child: Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    spacing: 8,
+                    children: [
+                      Flexible(
+                        child: FittedBox(
+                          child: RollingNumber(
+                            fmtInt(total),
+                            style: const TextStyle(
+                              fontSize: 42,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const Text('steps'),
-                  ],
-                ),
-                _comparison(app, total, from, to),
-                const SizedBox(height: 14),
-                _chart(app, from, days),
-              ],
+                      const Text('steps'),
+                    ],
+                  ),
+                  _comparison(app, total, from, to),
+                  const SizedBox(height: 14),
+                  KeyedSubtree(
+                    key: ValueKey((_period, _back)),
+                    child: _chart(app, from, days),
+                  ),
+                ],
+              ),
             ),
           ),
           TileGrid([
@@ -312,5 +328,27 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
         ),
     ],
+  );
+}
+
+/// Swiping turns to the period before or after, as the arrows do.
+class _Swipe extends StatelessWidget {
+  const _Swipe({
+    required this.onEarlier,
+    required this.onLater,
+    required this.child,
+  });
+
+  final VoidCallback? onEarlier, onLater;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onHorizontalDragEnd: (d) {
+      final v = d.primaryVelocity ?? 0;
+      if (v > 250) onEarlier?.call();
+      if (v < -250) onLater?.call();
+    },
+    child: child,
   );
 }

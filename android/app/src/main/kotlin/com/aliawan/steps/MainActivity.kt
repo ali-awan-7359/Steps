@@ -52,7 +52,7 @@ class MainActivity : FlutterActivity() {
 
     @Deprecated("FlutterActivity has no newer replacement")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (!health.onActivityResult(requestCode) && !backup.onActivityResult(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data)
+        if (!health.onPermissionScreenClosed(requestCode) && !backup.onActivityResult(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data)
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -113,7 +113,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != REQUEST_STEPS) return
+        if (health.onPermissionScreenClosed(requestCode) || requestCode != REQUEST_STEPS) return
         permissionResult?.success(StepService.hasPermission(this))
         permissionResult = null
     }

@@ -23,6 +23,7 @@ import 'package:steps/logic/journeys.dart';
 import 'package:steps/ui/screens/journeys.dart';
 import 'package:steps/ui/widgets/edit_steps.dart';
 import 'package:steps/ui/widgets/journey_scene.dart';
+import 'package:steps/ui/widgets/rolling_number.dart';
 import 'package:steps/ui/widgets/support.dart';
 
 import 'fakes.dart';
@@ -348,6 +349,40 @@ void main() {
     expect(app.askSupport(now.add(const Duration(days: 8))), isFalse);
   });
 
+  testWidgets('digits roll on to a new number', (tester) async {
+    Future<void> show(String n) => tester.pumpWidget(
+      MaterialApp(home: RollingNumber(n, style: const TextStyle(fontSize: 20))),
+    );
+    await show('999');
+    await tester.pumpAndSettle();
+    await show('1,002');
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('0'), findsNWidgets(2));
+    expect(find.text('2'), findsOneWidget);
+    expect(find.bySemanticsLabel('1,002'), findsOneWidget);
+  });
+
+  test('reaching a stop on a journey is celebrated once', () async {
+    final hour = hourOf(DateTime.now());
+    await app.set('onboarded', '1');
+    await app.set('celebrated', dayKey(DateTime.now()));
+    await app.set('journey_start', dayKey(DateTime.now()));
+    await app.set('journey', 'marathon');
+    await app.resume();
+    app.celebration.value = null;
+    await app.adjustSteps(hour, 15000);
+    expect(app.celebration.value, isNotNull);
+    app.celebration.value = null;
+    await app.adjustSteps(hour, 14000);
+    expect(app.celebration.value, 'You reached Rafina!');
+    app.celebration.value = null;
+    await app.adjustSteps(hour, 10);
+    expect(app.celebration.value, isNull);
+  });
+
   testWidgets('a journey opens, turns and starts', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
@@ -431,7 +466,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('3,000'), findsWidgets);
+      expect(
+        find.byWidgetPredicate((w) => w is RollingNumber && w.text == '3,000'),
+        findsOneWidget,
+      );
 
       for (final tab in ['Reports', 'Train', 'Wellbeing', 'You']) {
         await tester.tap(find.text(tab).last);

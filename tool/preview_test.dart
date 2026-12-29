@@ -257,6 +257,29 @@ void main() {
     }
   });
 
+  testWidgets('burst', (tester) async {
+    final app = await demo();
+    await open(tester, app, 892);
+    await app.adjustSteps(hourOf(DateTime.now()), 38);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await save(tester, 'burst-1');
+    await tester.pumpAndSettle();
+    await app.adjustSteps(hourOf(DateTime.now()), 5200);
+    await tester.pumpAndSettle();
+    app.celebration.value = null;
+    await tester.pumpAndSettle();
+    await save(tester, 'burst-2');
+    await tester.tap(find.byTooltip('Edit steps'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('+500'));
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    await save(tester, 'burst-3');
+    await tester.pumpAndSettle();
+  });
+
   // The picture at the top of the README, made from the ones saved above.
   testWidgets('banner', (tester) async {
     const names = ['journey-pct', 'phone-today', 'phone-train'];

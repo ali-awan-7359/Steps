@@ -1,6 +1,7 @@
 package com.aliawan.steps
 
 import android.app.Activity
+import android.os.Build
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
@@ -50,9 +51,12 @@ class HealthBridge(private val activity: Activity) {
     /** Without it, only the last 30 days before the first permission can be read. */
     private val history = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
 
-    private fun hasHistory() = client.features.getFeatureStatus(
-        HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY,
-    ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+    private fun hasHistory() = try {
+        client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
+            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+    } catch (_: RuntimeException) {
+        false // Only an extra; the rest can still be asked for.
+    }
 
     fun close() = scope.cancel()
 
@@ -66,16 +70,7 @@ class HealthBridge(private val activity: Activity) {
                 },
             )
             "history" -> answer(result) { history in client.permissionController.getGrantedPermissions() }
-            "request" -> {
-                if (waiting != null) return result.success(0)
-                waiting = result
-                @Suppress("DEPRECATION")
-                activity.startActivityForResult(
-                    PermissionController.createRequestPermissionResultContract()
-                        .createIntent(activity, if (hasHistory()) permissions + history else permissions),
-                    REQUEST,
-                )
-            }
+            "request" -> request(result)
             "read" -> answer(result) {
                 read(
                     Instant.ofEpochMilli(call.argument<Number>("from")!!.toLong()),
@@ -87,7 +82,29 @@ class HealthBridge(private val activity: Activity) {
         }
     }
 
-    fun onActivityResult(requestCode: Int): Boolean {
+    private fun request(result: MethodChannel.Result) {
+        if (waiting != null) return result.success(0)
+        try {
+            val wanted = if (hasHistory()) permissions + history else permissions
+            if (Build.VERSION.SDK_INT >= 34) {
+                // Part of Android itself since version 14, where these are ordinary
+                // permissions and the older app's screen no longer exists.
+                activity.requestPermissions(wanted.toTypedArray(), REQUEST)
+            } else {
+                @Suppress("DEPRECATION")
+                activity.startActivityForResult(
+                    PermissionController.createRequestPermissionResultContract().createIntent(activity, wanted),
+                    REQUEST,
+                )
+            }
+            waiting = result
+        } catch (e: Exception) {
+            result.error("health", e.message, null)
+        }
+    }
+
+    /** The permission screen has closed, whichever way it was opened. */
+    fun onPermissionScreenClosed(requestCode: Int): Boolean {
         if (requestCode != REQUEST) return false
         waiting?.let { answer(it) { granted().size } }
         waiting = null

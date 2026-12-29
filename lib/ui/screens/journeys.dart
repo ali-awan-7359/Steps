@@ -39,11 +39,14 @@ class JourneysScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 8,
                 children: [
-                  JourneyScene(
-                    journey: j,
-                    doneKm: app.journey == j ? app.journeyKm : null,
-                    height: 150,
-                    live: false,
+                  Hero(
+                    tag: j.id,
+                    child: JourneyScene(
+                      journey: j,
+                      doneKm: app.journey == j ? app.journeyKm : null,
+                      height: 150,
+                      live: false,
+                    ),
                   ),
                   Text(
                     '${j.detail}  ·  '
@@ -134,11 +137,14 @@ class _JourneyScreenState extends State<JourneyScreen> {
         children: [
           Column(
             children: [
-              JourneyScene(
-                journey: j,
-                doneKm: on ? done : null,
-                selected: _selected,
-                height: 320,
+              Hero(
+                tag: j.id,
+                child: JourneyScene(
+                  journey: j,
+                  doneKm: on ? done : null,
+                  selected: _selected,
+                  height: 320,
+                ),
               ),
               const Note('Drag to turn it. Tap to play it again.'),
             ],

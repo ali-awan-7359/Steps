@@ -80,6 +80,16 @@ class _RingPainter extends CustomPainter {
       false,
       pen..color = color,
     );
+    // Past the goal, a second lap in a lighter tone.
+    if (v > 1.005) {
+      canvas.drawArc(
+        rect,
+        -math.pi / 2,
+        2 * math.pi * math.min(v - 1, 1),
+        false,
+        pen..color = Color.lerp(color, Colors.white, .45)!,
+      );
+    }
   }
 
   @override

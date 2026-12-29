@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../logic/metrics.dart';
@@ -50,7 +51,10 @@ class _BarChartState extends State<BarChart> {
   void _touch(double x, double width) {
     final plot = width - _BarPainter.axisWidth;
     final i = (x / plot * widget.values.length).floor();
-    setState(() => _selected = i < 0 || i >= widget.values.length ? null : i);
+    final next = i < 0 || i >= widget.values.length ? null : i;
+    if (next == _selected) return;
+    if (next != null) HapticFeedback.selectionClick();
+    setState(() => _selected = next);
   }
 
   @override

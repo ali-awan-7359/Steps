@@ -38,6 +38,9 @@ android {
         versionName = flutter.versionName
     }
 
+    // Compressed libraries halve the download of an update.
+    packaging.jniLibs.useLegacyPackaging = true
+
     testOptions.unitTests.isIncludeAndroidResources = true
 
     signingConfigs {

@@ -123,7 +123,18 @@ class _HomeShellState extends State<HomeShell> {
       },
       bottomNavigationBar: GlideBar(
         index: _tab,
-        onTap: (i) => setState(() => _tab = i),
+        onTap: (i) {
+          if (i != _tab) return setState(() => _tab = i);
+          // Tapping the open tab again returns to its top.
+          final list = PrimaryScrollController.maybeOf(context);
+          if (list != null && list.hasClients) {
+            list.animateTo(
+              0,
+              duration: const Duration(milliseconds: 450),
+              curve: Curves.easeOutCubic,
+            );
+          }
+        },
         items: const [
           (Icons.directions_walk, 'Today'),
           (Icons.bar_chart, 'Reports'),

@@ -5,6 +5,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'download.dart';
+
 /// A published version of the app.
 class Release {
   const Release({
@@ -139,25 +141,16 @@ class Updater extends ChangeNotifier {
     try {
       final dir = await _channel.invokeMethod<String>('folder');
       final file = File('$dir/update.apk');
-      final response = await (await http.getUrl(r.url)).close();
-      if (response.statusCode != 200) throw const HttpException('download');
-      final out = file.openWrite();
-      var done = 0, shown = 0;
-      try {
-        await for (final chunk in response.timeout(
-          const Duration(seconds: 30),
-        )) {
-          out.add(chunk);
-          done += chunk.length;
-          if (done - shown > r.size / 100) {
-            shown = done;
-            progress = (done / r.size).clamp(0, 1);
-            notifyListeners();
-          }
-        }
-      } finally {
-        await out.close();
-      }
+      await download(
+        http,
+        r.url,
+        r.size,
+        file,
+        onProgress: (v) {
+          progress = v;
+          notifyListeners();
+        },
+      );
       final hash = await sha256.bind(file.openRead()).first;
       if ('$hash' != r.sha256) {
         await file.delete();

@@ -155,6 +155,19 @@ class AppState extends ChangeNotifier {
       await db.setSetting('celebrated', today);
       wins.insert(0, 'Goal reached!');
     }
+    if (journey case final j?) {
+      final reached = j.stops.where((s) => s.km > 0 && s.km <= journeyKm);
+      final mark = '${j.id}:${reached.length}';
+      final seen = _settings['journey_seen'];
+      if (seen != mark) {
+        _settings['journey_seen'] = mark;
+        await db.setSetting('journey_seen', mark);
+        // Silent the first time, when the journey was already under way.
+        if (reached.isNotEmpty && seen != null && seen.startsWith('${j.id}:')) {
+          wins.add('You reached ${reached.last.name}!');
+        }
+      }
+    }
     if (wins.isEmpty) return;
     celebration.value = wins.first;
     notifyListeners();

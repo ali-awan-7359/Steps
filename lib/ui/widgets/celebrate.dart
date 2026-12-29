@@ -35,7 +35,15 @@ class _CelebrateState extends State<Celebrate>
 
   void _start() {
     if (widget.message.value == null) return;
-    HapticFeedback.mediumImpact();
+    HapticFeedback.heavyImpact();
+    Future.delayed(
+      const Duration(milliseconds: 140),
+      HapticFeedback.lightImpact,
+    );
+    Future.delayed(
+      const Duration(milliseconds: 260),
+      HapticFeedback.mediumImpact,
+    );
     _run.forward(from: 0);
   }
 

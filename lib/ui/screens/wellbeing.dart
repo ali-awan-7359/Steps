@@ -11,6 +11,7 @@ import '../../logic/metrics.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/progress_ring.dart';
+import '../widgets/rolling_number.dart';
 import '../widgets/touch.dart';
 
 const _moods = [
@@ -164,7 +165,7 @@ class WellbeingScreen extends StatelessWidget {
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text(
+                      child: RollingNumber(
                         '${fmtInt(drunk)} ml',
                         style: const TextStyle(
                           fontSize: 32,
@@ -354,7 +355,14 @@ class WellbeingScreen extends StatelessWidget {
                       IconButton(
                         tooltip: 'Delete entry',
                         icon: const Icon(Icons.close, size: 18),
-                        onPressed: () => app.removeWeight(w),
+                        onPressed: () {
+                          app.removeWeight(w);
+                          toast(
+                            context,
+                            'Weight removed',
+                            undo: () => app.setWeight(w.day, w.kg),
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -479,7 +487,10 @@ class _LogRow extends StatelessWidget {
       IconButton(
         tooltip: 'Delete entry',
         icon: const Icon(Icons.close, size: 18),
-        onPressed: () => AppScope.of(context).removeLog(entry),
+        onPressed: () {
+          final app = AppScope.of(context)..removeLog(entry);
+          toast(context, 'Removed', undo: () => app.putLog(entry));
+        },
       ),
     ],
   );

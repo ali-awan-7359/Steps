@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -14,6 +15,7 @@ import 'package:steps/logic/plans.dart';
 import 'package:steps/logic/quests.dart';
 import 'package:steps/logic/recommend.dart';
 import 'package:steps/logic/route_recorder.dart';
+import 'package:steps/services/download.dart';
 import 'package:steps/services/updater.dart';
 import 'package:steps/ui/widgets/bar_chart.dart';
 
@@ -293,6 +295,70 @@ void main() {
       expect(Release.fromGitHub({'message': 'Not Found'}), isNull);
       final r = Release.fromGitHub(json('sha256:ab'))!;
       expect((r.version, r.sha256), ('1.2.0', 'ab'));
+    });
+  });
+
+  group('download', () {
+    final body = Uint8List.fromList([
+      for (var i = 0; i < 300000; i++) i * 7 % 251,
+    ]);
+
+    Future<(Object?, Uint8List)> fetch(
+      Future<void> Function(HttpRequest, int from, int to) answer,
+    ) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((q) async {
+        final m = RegExp(r'bytes=(\d+)-(\d+)')
+            .firstMatch(q.headers.value(HttpHeaders.rangeHeader)!)!;
+        try {
+          await answer(q, int.parse(m[1]!), int.parse(m[2]!) + 1);
+        } on Exception {
+          // The client gave up.
+        }
+      });
+      final dir = await Directory.systemTemp.createTemp('steps');
+      final file = File('${dir.path}/f');
+      final http = HttpClient();
+      Object? error;
+      try {
+        await download(
+          http,
+          Uri.parse('http://127.0.0.1:${server.port}/'),
+          body.length,
+          file,
+          pause: Duration.zero,
+        );
+      } on Exception catch (e) {
+        error = e;
+      }
+      http.close(force: true);
+      await server.close(force: true);
+      final got = await file.readAsBytes();
+      await dir.delete(recursive: true);
+      return (error, got);
+    }
+
+    test('joins the parts and resumes one that breaks off', () async {
+      var broken = 0;
+      final (error, got) = await fetch((q, from, to) async {
+        q.response.statusCode = HttpStatus.partialContent;
+        // Every part first sends only some of what it promised.
+        final cut = broken < 8 ? from + 1000 : to;
+        broken++;
+        q.response.add(body.sublist(from, cut));
+        await q.response.close();
+      });
+      expect(error, isNull);
+      expect(got, body);
+      expect(broken, 16);
+    });
+
+    test('gives up on a server that sends something else', () async {
+      final (error, _) = await fetch((q, _, _) async {
+        q.response.add(body);
+        await q.response.close();
+      });
+      expect(error, isNotNull);
     });
   });
 
