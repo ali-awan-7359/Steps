@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../logic/metrics.dart';
+import '../theme.dart';
 
 /// A single-series bar chart. Touch or drag to read a value.
 class BarChart extends StatefulWidget {
@@ -80,14 +81,18 @@ class _BarChartState extends State<BarChart> {
               onTapDown: (d) => _touch(d.localPosition.dx, c.maxWidth),
               onHorizontalDragUpdate: (d) =>
                   _touch(d.localPosition.dx, c.maxWidth),
-              child: CustomPaint(
-                size: Size(c.maxWidth, widget.height),
-                painter: _BarPainter(
-                  widget,
-                  _selected,
-                  t.colorScheme,
-                  t.textTheme.labelSmall!,
-                  MediaQuery.textScalerOf(context),
+              child: Rise(
+                builder: (rise) => CustomPaint(
+                  size: Size(c.maxWidth, widget.height),
+                  painter: _BarPainter(
+                    widget,
+                    _selected,
+                    rise,
+                    Look.of(context).accent,
+                    t.colorScheme,
+                    t.textTheme.labelSmall!,
+                    MediaQuery.textScalerOf(context),
+                  ),
                 ),
               ),
             ),
@@ -98,21 +103,48 @@ class _BarChartState extends State<BarChart> {
   }
 }
 
+/// Animates from 0 to 1 once, unless the phone asks for less motion.
+class Rise extends StatelessWidget {
+  const Rise({super.key, required this.builder});
+
+  final Widget Function(double) builder;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder(
+    tween: Tween<double>(begin: 0, end: 1),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 700),
+    curve: Curves.easeOutCubic,
+    builder: (_, v, _) => builder(v),
+  );
+}
+
 /// Rounds up to a tidy axis maximum that divides into two even steps.
 int niceMax(int v) {
   if (v <= 10) return 10;
   final mag = math.pow(10, (math.log(v) / math.ln10).floor()).toInt();
-  for (final m in [1, 2, 3, 4, 5, 6, 8, 10]) {
-    if (m * mag >= v) return m * mag;
+  for (final m in [1, 1.5, 2, 3, 4, 5, 6, 8, 10]) {
+    if (m * mag >= v) return (m * mag).round();
   }
   return 10 * mag;
 }
 
 class _BarPainter extends CustomPainter {
-  _BarPainter(this.w, this.selected, this.c, this.style, this.scaler);
+  _BarPainter(
+    this.w,
+    this.selected,
+    this.rise,
+    this.accent,
+    this.c,
+    this.style,
+    this.scaler,
+  );
 
   final BarChart w;
   final int? selected;
+  final double rise;
+  final Accent accent;
   final ColorScheme c;
   final TextStyle style;
   final TextScaler scaler;
@@ -129,7 +161,10 @@ class _BarPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
       textScaler: scaler.clamp(maxScaleFactor: 1.3),
     )..layout();
-    p.paint(canvas, center ? at - Offset(p.width / 2, 0) : at);
+    p.paint(
+      canvas,
+      center ? Offset(math.max(0, at.dx - p.width / 2), at.dy) : at,
+    );
     p.dispose();
   }
 
@@ -152,22 +187,28 @@ class _BarPainter extends CustomPainter {
     }
 
     final slot = plotW / n;
-    final barW = math.max(1.0, math.min(slot - 2, 22.0));
+    final barW = math.max(1.0, math.min(slot * .72, 24.0));
     for (var i = 0; i < n; i++) {
       final cx = slot * (i + 0.5), v = w.values[i];
       if (v > 0) {
         final strong = selected == null
             ? w.highlight == null || w.highlight == i
             : selected == i;
-        final h = math.max(2.0, bottom - y(v));
-        final r = Radius.circular(math.min(4, barW / 2));
+        final h = math.max(2.0, (bottom - y(v)) * rise);
+        final r = Radius.circular(math.min(8, barW / 2));
+        final bar = Rect.fromLTWH(cx - barW / 2, bottom - h, barW, h);
+        final a = strong ? 1.0 : .45;
         canvas.drawRRect(
-          RRect.fromRectAndCorners(
-            Rect.fromLTWH(cx - barW / 2, bottom - h, barW, h),
-            topLeft: r,
-            topRight: r,
-          ),
-          Paint()..color = strong ? c.primary : c.primary.withValues(alpha: .5),
+          RRect.fromRectAndCorners(bar, topLeft: r, topRight: r),
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                accent.from.withValues(alpha: a),
+                accent.to.withValues(alpha: a),
+              ],
+            ).createShader(Rect.fromLTRB(0, top, size.width, bottom)),
         );
       }
       final label = w.axisLabel(i);

@@ -1,6 +1,15 @@
-class Achievement {
-  const Achievement(this.title, this.detail, this.progress, this.target);
+enum BadgeKind { day, streak, distance, workout, water, quest, level }
 
+class Achievement {
+  const Achievement(
+    this.kind,
+    this.title,
+    this.detail,
+    this.progress,
+    this.target,
+  );
+
+  final BadgeKind kind;
   final String title;
   final String detail;
   final double progress;
@@ -16,14 +25,32 @@ List<Achievement> achievements({
   required double totalKm,
   required int workouts,
   required int waterGoalDays,
+  required int quests,
+  required int level,
 }) {
-  Achievement day(String t, int n, String label) =>
-      Achievement(t, '$label steps in a day', bestDaySteps + .0, n + .0);
-  Achievement streak(String t, int n) =>
-      Achievement(t, '$n-day goal streak', longestStreak + .0, n + .0);
-  Achievement dist(String t, int n) =>
-      Achievement(t, 'Walk $n km in total', totalKm, n + .0);
+  Achievement day(String t, int n, String label) => Achievement(
+    BadgeKind.day,
+    t,
+    '$label steps in a day',
+    bestDaySteps + .0,
+    n + .0,
+  );
+  Achievement streak(String t, int n) => Achievement(
+    BadgeKind.streak,
+    t,
+    '$n-day goal streak',
+    longestStreak + .0,
+    n + .0,
+  );
+  Achievement dist(String t, int n) => Achievement(
+    BadgeKind.distance,
+    t,
+    'Walk $n km in total',
+    totalKm,
+    n + .0,
+  );
   Achievement work(String t, int n) => Achievement(
+    BadgeKind.workout,
     t,
     n == 1 ? 'Record your first workout' : 'Record $n workouts',
     workouts + .0,
@@ -48,11 +75,24 @@ List<Achievement> achievements({
     work('Regular', 10),
     work('Dedicated', 50),
     Achievement(
+      BadgeKind.water,
       'Well watered',
       'Reach your water goal on 7 days',
       waterGoalDays + .0,
       7,
     ),
+    for (final (t, n) in const [
+      ('Quest starter', 5),
+      ('Quest hunter', 30),
+      ('Quest master', 150),
+    ])
+      Achievement(BadgeKind.quest, t, 'Finish $n quests', quests + .0, n + .0),
+    for (final (t, n) in const [
+      ('Rising', 5),
+      ('High flyer', 15),
+      ('Living legend', 30),
+    ])
+      Achievement(BadgeKind.level, t, 'Reach level $n', level + .0, n + .0),
   ];
 }
 

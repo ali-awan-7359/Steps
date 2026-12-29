@@ -4,7 +4,10 @@ import 'package:steps/logic/coach.dart';
 import 'package:steps/logic/dates.dart';
 import 'package:steps/logic/history.dart';
 import 'package:steps/logic/metrics.dart';
+import 'package:steps/logic/plans.dart';
+import 'package:steps/logic/quests.dart';
 import 'package:steps/logic/route_recorder.dart';
+import 'package:steps/services/updater.dart';
 import 'package:steps/ui/widgets/bar_chart.dart';
 
 StepHistory historyOf(DateTime lastDay, List<int> steps) {
@@ -80,14 +83,90 @@ void main() {
       );
     });
 
-    test('interval phases switch and end on time', () {
-      const p = IntervalPlan('t', 60, 120, 2);
-      expect(p.at(0)!.fast, isTrue);
+    test('session stages switch and end on time', () {
+      final p = SessionPlan.intervals('t', 60, 120, 2);
+      expect(p.totalSec, 360);
+      expect(p.at(0)!.stage.effort, Effort.brisk);
       expect(p.at(59)!.remainingSec, 1);
-      expect(p.at(60)!.fast, isFalse);
-      expect(p.at(180)!.round, 2);
+      expect(p.at(60)!.stage.effort, Effort.easy);
       expect(p.at(180)!.index, 2);
+      expect(p.at(300)!.next, isNull);
       expect(p.at(360), isNull);
+    });
+
+    test('every plan is complete and builds up', () {
+      for (final p in TrainingPlan.all) {
+        expect(p.sessions.length, p.weeks * p.perWeek);
+        expect(
+          p.sessions.every((s) => s.stages.every((x) => x.seconds > 0)),
+          isTrue,
+        );
+        expect(
+          p.sessions.last.totalSec,
+          greaterThan(p.sessions.first.totalSec),
+        );
+      }
+      final last = TrainingPlan.byId('run5k')!.sessions.last;
+      expect(last.stages.map((s) => s.seconds), [300, 1800, 300]);
+    });
+
+    test('pace compares with a usual day at this time', () {
+      final h = historyOf(addDays(today, -1), [1000, 1000, 1000, 1000]);
+      expect(paceReport(h, now)!.differenceAt(now), -1000);
+      h.merge([HourStat(today.add(const Duration(hours: 8)), 1500, 0)]);
+      final r = paceReport(h, now)!;
+      expect(r.differenceAt(now), 500);
+      expect(r.projected, 1500);
+      expect(r.today, hasLength(16));
+      expect(paceReport(historyOf(today, [5]), now), isNull);
+    });
+  });
+
+  group('quests and levels', () {
+    test('each day has three different quests, always the same ones', () {
+      for (var i = 0; i < 60; i++) {
+        final d = addDays(today, i);
+        final ids = [for (final q in Quest.forDay(d)) q.id];
+        expect(ids.toSet(), hasLength(3));
+        expect([for (final q in Quest.forDay(d)) q.id], ids);
+      }
+    });
+
+    test('levels need more and more XP', () {
+      expect(Level.of(0).number, 1);
+      expect(Level.of(199).number, 1);
+      expect(Level.of(200).number, 2);
+      expect(Level.of(499).number, 2);
+      expect(Level.of(500).number, 3);
+      expect(Level.of(350).into, 150);
+    });
+  });
+
+  group('updates', () {
+    test('versions compare by number, not by text', () {
+      expect(isNewer('1.10.0', '1.9.0'), isTrue);
+      expect(isNewer('1.1.0', '1.1.0'), isFalse);
+      expect(isNewer('1.0.9', '1.1.0'), isFalse);
+      expect(isNewer('2.0', '1.9.9'), isTrue);
+    });
+
+    test('a release without a checksum is not offered', () {
+      Map<String, dynamic> json(String? digest) => {
+        'tag_name': 'v1.2.0',
+        'body': 'New',
+        'assets': [
+          {
+            'name': 'steps.apk',
+            'size': 5,
+            'digest': digest,
+            'browser_download_url': 'https://example.com/steps.apk',
+          },
+        ],
+      };
+      expect(Release.fromGitHub(json(null)), isNull);
+      expect(Release.fromGitHub({'message': 'Not Found'}), isNull);
+      final r = Release.fromGitHub(json('sha256:ab'))!;
+      expect((r.version, r.sha256), ('1.2.0', 'ab'));
     });
   });
 

@@ -86,44 +86,111 @@ List<String> insights(StepHistory h, DateTime now) {
   return out;
 }
 
-/// A fast/slow walking session.
-class IntervalPlan {
-  const IntervalPlan(this.name, this.fastSec, this.slowSec, this.rounds);
+/// How far today is ahead of (or behind) a usual day at this time, and where it
+/// is heading. Usual means the average of recent days with any steps.
+class PaceReport {
+  const PaceReport(this.today, this.usual, this.projected);
 
-  final String name;
-  final int fastSec;
-  final int slowSec;
-  final int rounds;
+  /// Running totals at the end of each hour; today stops at the present hour.
+  final List<int> today;
+  final List<int> usual;
+  final int projected;
 
-  int get totalSec => (fastSec + slowSec) * rounds;
-
-  static const presets = [
-    IntervalPlan('Starter', 60, 120, 6),
-    IntervalPlan('Classic 3 × 3', 180, 180, 5),
-    IntervalPlan('Power', 240, 120, 6),
-  ];
-
-  /// The phase at [elapsedSec], or null once the plan is finished.
-  IntervalPhase? at(int elapsedSec) {
-    if (elapsedSec >= totalSec) return null;
-    final cycle = fastSec + slowSec;
-    final round = elapsedSec ~/ cycle;
-    final into = elapsedSec % cycle;
-    final fast = into < fastSec;
-    return IntervalPhase(
-      round * 2 + (fast ? 0 : 1),
-      round + 1,
-      fast,
-      fast ? fastSec - into : cycle - into,
-    );
+  int differenceAt(DateTime now) {
+    final h = now.hour;
+    final before = h == 0 ? 0 : usual[h - 1];
+    final expected = before + (usual[h] - before) * now.minute / 60;
+    return (today.last - expected).round();
   }
 }
 
-class IntervalPhase {
-  const IntervalPhase(this.index, this.round, this.fast, this.remainingSec);
+PaceReport? paceReport(StepHistory h, DateTime now) {
+  final today = dayOf(now);
+  final past = [
+    for (final d in h.range(addDays(today, -28), today))
+      if (d.steps > 0) d.day,
+  ];
+  if (past.length < 3) return null;
+  final sums = List.filled(24, 0);
+  for (final d in past) {
+    final hours = h.hoursOf(d);
+    for (var i = 0; i < 24; i++) {
+      sums[i] += hours[i];
+    }
+  }
+  final usual = <int>[], mine = <int>[];
+  var a = 0.0, b = 0;
+  final hours = h.hoursOf(now);
+  for (var i = 0; i < 24; i++) {
+    a += sums[i] / past.length;
+    usual.add(a.round());
+    b += hours[i];
+    if (i <= now.hour) mine.add(b);
+  }
+  final r = PaceReport(mine, usual, 0);
+  final projected = usual.last + r.differenceAt(now);
+  return PaceReport(mine, usual, projected < mine.last ? mine.last : projected);
+}
+
+enum Effort {
+  easy('Easy'),
+  brisk('Brisk'),
+  run('Run');
+
+  const Effort(this.label);
+
+  final String label;
+}
+
+class Stage {
+  const Stage(this.effort, this.seconds);
+
+  final Effort effort;
+  final int seconds;
+}
+
+/// A guided session: stages of different effort, one after another.
+class SessionPlan {
+  const SessionPlan(this.name, this.stages);
+
+  SessionPlan.intervals(this.name, int hardSec, int easySec, int rounds)
+    : stages = [
+        for (var i = 0; i < rounds; i++) ...[
+          Stage(Effort.brisk, hardSec),
+          Stage(Effort.easy, easySec),
+        ],
+      ];
+
+  final String name;
+  final List<Stage> stages;
+
+  int get totalSec => stages.fold(0, (a, s) => a + s.seconds);
+  bool get hasRunning => stages.any((s) => s.effort == Effort.run);
+
+  static final presets = [
+    SessionPlan.intervals('Starter intervals', 60, 120, 6),
+    SessionPlan.intervals('Classic 3 × 3', 180, 180, 5),
+    SessionPlan.intervals('Power intervals', 240, 120, 6),
+  ];
+
+  /// The stage at [elapsedSec], or null once the session is finished.
+  StageNow? at(int elapsedSec) {
+    var end = 0;
+    for (final (i, s) in stages.indexed) {
+      end += s.seconds;
+      if (elapsedSec < end) {
+        return StageNow(i, s, end - elapsedSec, stages.elementAtOrNull(i + 1));
+      }
+    }
+    return null;
+  }
+}
+
+class StageNow {
+  const StageNow(this.index, this.stage, this.remainingSec, this.next);
 
   final int index;
-  final int round;
-  final bool fast;
+  final Stage stage;
   final int remainingSec;
+  final Stage? next;
 }

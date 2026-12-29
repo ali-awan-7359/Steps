@@ -4,28 +4,39 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/database.dart';
 import 'data/models.dart';
+import 'logic/coach.dart';
 import 'logic/dates.dart';
 import 'logic/history.dart';
 import 'logic/metrics.dart';
+import 'logic/plans.dart';
+import 'logic/quests.dart';
 import 'logic/rewards.dart';
 import 'services/backup.dart';
+import 'services/health_link.dart';
 import 'services/reminders.dart';
 import 'services/step_source.dart';
+import 'ui/theme.dart';
 
 enum StepAccess { unknown, unavailable, denied, granted }
 
 /// Everything the screens show, loaded once and kept in step with the database.
 class AppState extends ChangeNotifier {
-  AppState(this.db, this.source, this.reminders);
+  AppState(this.db, this.source, this.reminders, this.health);
 
   final AppDatabase db;
   final StepSource source;
   final Reminders reminders;
+  final HealthLink health;
 
   final history = StepHistory();
   List<WaterEntry> water = [];
   List<WeightEntry> weights = [];
   List<Workout> workouts = [];
+  List<LogEntry> logs = [];
+  Map<(String, String), int> _quests = {};
+
+  /// Set when something worth celebrating happens; the home screen shows it.
+  final celebration = ValueNotifier<String?>(null);
   Map<String, String> _settings = {};
 
   StepAccess access = StepAccess.unknown;
@@ -35,6 +46,7 @@ class AppState extends ChangeNotifier {
   StreamSubscription<void>? _live;
   Timer? _throttle;
   Future<void>? _syncing;
+  DateTime _healthAt = DateTime(2000);
 
   // --- Settings -----------------------------------------------------------
 
@@ -47,7 +59,7 @@ class AppState extends ChangeNotifier {
   int get accent => int.tryParse(_settings['accent'] ?? '') ?? 0;
   bool get pureBlack => _settings['pure_black'] == '1';
   ThemeMode get themeMode =>
-      ThemeMode.values.asNameMap()[_settings['theme']] ?? ThemeMode.system;
+      ThemeMode.values.asNameMap()[_settings['theme']] ?? ThemeMode.dark;
   bool get waterReminders => _settings['water_reminders'] == '1';
 
   /// Minutes after midnight for the daily walk reminder, or null when off.
@@ -56,6 +68,84 @@ class AppState extends ChangeNotifier {
   BodyMetrics get body =>
       BodyMetrics(heightCm: heightCm, weightKg: weightKg, strideCm: strideCm);
   String? get workoutDraft => _settings['workout_draft'];
+
+  bool get healthLinked => _settings['health'] == '1';
+  String? get skippedUpdate => _settings['skipped_update'];
+
+  // --- Training plan --------------------------------------------------------
+
+  TrainingPlan? get plan => TrainingPlan.byId(_settings['plan']);
+  int get planDone => int.tryParse(_settings['plan_done'] ?? '') ?? 0;
+  SessionPlan? get nextSession => plan?.sessions.elementAtOrNull(planDone);
+
+  Future<void> startPlan(TrainingPlan? p) async {
+    await set('plan_done', null);
+    await set('plan', p?.id);
+  }
+
+  Future<void> finishSession(SessionPlan session) async {
+    if (!identical(session, nextSession)) return;
+    await set('plan_done', '${planDone + 1}');
+    celebration.value = nextSession == null
+        ? 'You finished ${plan!.name}!'
+        : '${session.name} done';
+  }
+
+  // --- Levels and quests ----------------------------------------------------
+
+  Level get level => Level.of(
+    experience(
+      steps: history.totalSteps,
+      goalDays: history.goalDays,
+      workouts: workouts.length,
+      questXp: _quests.values.fold(0, (a, b) => a + b),
+    ),
+  );
+
+  int get questsFinished => _quests.length;
+
+  bool questDone(Quest q) =>
+      _quests.containsKey((dayKey(DateTime.now()), q.id));
+
+  DayFacts get facts {
+    final now = DateTime.now(), today = dayOf(now);
+    final day = history.day(now);
+    return DayFacts(
+      hours: history.hoursOf(now),
+      goal: history.goalOn(now),
+      activeMin: day.activeMs ~/ 60000,
+      yesterday: history.day(addDays(now, -1)).steps,
+      waterFraction: waterOn(now) / waterGoal,
+      workouts: workouts.where((w) => dayOf(w.start) == today).length,
+      moodLogged: logs.any(
+        (l) => l.kind == LogKind.mood && dayOf(l.at) == today,
+      ),
+    );
+  }
+
+  /// Rewards what was finished today. Finished quests stay finished.
+  Future<void> _reward() async {
+    if (!onboarded) return;
+    final today = dayKey(DateTime.now());
+    final f = facts;
+    final wins = <String>[];
+    for (final q in Quest.forDay(dayOf(DateTime.now()))) {
+      if (questDone(q) || q.progress(f) < 1) continue;
+      _quests[(today, q.id)] = q.xp;
+      await db.putQuest(today, q.id, q.xp);
+      wins.add('${q.title}  +${q.xp} XP');
+    }
+    if (f.steps >= f.goal && _settings['celebrated'] != today) {
+      _settings['celebrated'] = today;
+      await db.setSetting('celebrated', today);
+      wins.insert(0, 'Goal reached!');
+    }
+    if (wins.isEmpty) return;
+    celebration.value = wins.first;
+    notifyListeners();
+  }
+
+  // --- Journey --------------------------------------------------------------
 
   Journey? get journey {
     for (final j in Journey.all) {
@@ -81,7 +171,7 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
     await db.setSetting(key, value);
-    if (const {'height_cm', 'stride_cm', 'imperial'}.contains(key)) {
+    if (const {'height_cm', 'stride_cm', 'imperial', 'accent'}.contains(key)) {
       await _configure();
     }
     if (const {'water_reminders', 'walk_reminder'}.contains(key)) {
@@ -109,6 +199,8 @@ class AppState extends ChangeNotifier {
     water = await db.water();
     weights = await db.weights();
     workouts = await db.workouts();
+    logs = await db.logs();
+    _quests = await db.quests();
     notifyListeners();
   }
 
@@ -128,7 +220,11 @@ class AppState extends ChangeNotifier {
       access = StepAccess.denied;
     }
     notifyListeners();
+    await _reward();
     await _schedule();
+    if (DateTime.now().difference(_healthAt).inMinutes >= 30) {
+      await syncHealth();
+    }
   }
 
   Future<void> requestAccess() async {
@@ -162,6 +258,7 @@ class AppState extends ChangeNotifier {
     _settings['last_sync'] = '${now.millisecondsSinceEpoch}';
     await db.setSetting('last_sync', _settings['last_sync']);
     notifyListeners();
+    await _reward();
   }
 
   Future<void> _configure() async {
@@ -170,6 +267,7 @@ class AppState extends ChangeNotifier {
       goal: history.goalOn(DateTime.now()),
       body: body,
       imperial: units.imperial,
+      accent: accentOf(accent).argb,
     );
   }
 
@@ -210,6 +308,8 @@ class AppState extends ChangeNotifier {
   Future<void> addWater(int ml) async {
     water.add(await db.addWater(DateTime.now(), ml));
     notifyListeners();
+    await _reward();
+    await _share(() => health.write(waterMl: ml));
   }
 
   Future<void> removeWater(WaterEntry w) async {
@@ -223,6 +323,7 @@ class AppState extends ChangeNotifier {
     weights = await db.weights();
     notifyListeners();
     await _configure();
+    await _share(() => health.write(weightKg: kg));
   }
 
   Future<void> removeWeight(WeightEntry w) async {
@@ -236,7 +337,96 @@ class AppState extends ChangeNotifier {
     await db.addWorkout(w);
     workouts = await db.workouts();
     notifyListeners();
+    await _reward();
+    await _share(() => health.write(workout: w));
   }
+
+  // --- Wellbeing ------------------------------------------------------------
+
+  List<LogEntry> logsOf(LogKind k) => [
+    for (final l in logs)
+      if (l.kind == k) l,
+  ];
+
+  LogEntry? get activeFast {
+    for (final l in logs) {
+      if (l.kind == LogKind.fast && l.end == null) return l;
+    }
+    return null;
+  }
+
+  Future<void> putLog(LogEntry e) async {
+    await db.putLog(e);
+    logs = await db.logs();
+    notifyListeners();
+    await _reward();
+  }
+
+  Future<void> removeLog(LogEntry e) async {
+    await db.deleteLog(e.id!);
+    logs = await db.logs();
+    notifyListeners();
+  }
+
+  // --- Health Connect -------------------------------------------------------
+
+  /// Other health apps are a bonus: a failure there must not disturb this app.
+  Future<void> _share(Future<void> Function() work) async {
+    if (!healthLinked) return;
+    try {
+      await work();
+    } on Exception catch (e) {
+      debugPrint('Health Connect: $e');
+    }
+  }
+
+  Future<bool> linkHealth() async {
+    if (!await health.connect()) return false;
+    await set('health', '1');
+    await syncHealth();
+    return true;
+  }
+
+  /// Fills in the time before this app was counting, then shares its own steps.
+  Future<void> syncHealth() => _share(() async {
+    final now = _healthAt = DateTime.now();
+    final own = access == StepAccess.granted
+        ? await source.hourly(DateTime(2000))
+        : const <HourStat>[];
+    var first = hourOf(now);
+    for (final h in own) {
+      if (h.hour.isBefore(first)) first = h.hour;
+    }
+    final data = await health.read(from: addDays(now, -29), stepsBefore: first);
+    final changed = history.merge(data.steps);
+    if (changed.isNotEmpty) await db.putHours(changed);
+    final known = {for (final w in weights) w.day};
+    for (final w in data.weights) {
+      if (!known.contains(dayOf(w.day))) await db.putWeight(dayOf(w.day), w.kg);
+    }
+    final nights = logsOf(LogKind.sleep);
+    for (final s in data.sleep) {
+      final overlaps = nights.any(
+        (n) => n.at.isBefore(s.end!) && s.at.isBefore(n.end!),
+      );
+      if (overlaps) continue;
+      nights.add(s);
+      await db.putLog(s);
+    }
+    weights = await db.weights();
+    logs = await db.logs();
+    notifyListeners();
+    final since = int.tryParse(_settings['health_sync'] ?? '') ?? 0;
+    await health.write(
+      steps: [
+        for (final h in own)
+          if (h.hour.millisecondsSinceEpoch >= since) h,
+      ],
+    );
+    final next = '${hourOf(now).millisecondsSinceEpoch}';
+    _settings['health_sync'] = next;
+    await db.setSetting('health_sync', next);
+  });
 
   Future<void> removeWorkout(Workout w) async {
     await db.deleteWorkout(w.id!);
@@ -250,6 +440,8 @@ class AppState extends ChangeNotifier {
     totalKm: body.distanceM(history.totalSteps) / 1000,
     workouts: workouts.length,
     waterGoalDays: waterGoalDays,
+    quests: questsFinished,
+    level: level.number,
   );
 
   // --- Backup -------------------------------------------------------------
@@ -275,6 +467,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _live?.cancel();
     _throttle?.cancel();
+    celebration.dispose();
     super.dispose();
   }
 }

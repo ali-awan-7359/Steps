@@ -20,13 +20,29 @@ class AppDatabase {
       'steps', 'ascent_m', 'kcal', 'splits', 'route',
     ],
     'settings': ['k', 'v'],
+    'logs': ['id', 'kind', 'at', 'value', 'end_at'],
+    'quests': ['day', 'quest', 'xp'],
   };
+
+  static const _version2 = [
+    'CREATE TABLE logs(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, '
+        'at INTEGER NOT NULL, value REAL NOT NULL, end_at INTEGER NOT NULL)',
+    'CREATE TABLE quests(day TEXT NOT NULL, quest TEXT NOT NULL, '
+        'xp INTEGER NOT NULL, PRIMARY KEY(day, quest))',
+  ];
 
   static Future<AppDatabase> open([String path = 'steps.db']) async =>
       AppDatabase._(
         await openDatabase(
           path,
-          version: 1,
+          version: 2,
+          onUpgrade: (db, from, _) async {
+            if (from < 2) {
+              for (final sql in _version2) {
+                await db.execute(sql);
+              }
+            }
+          },
           onCreate: (db, _) async {
             for (final sql in [
               'CREATE TABLE hourly(hour INTEGER PRIMARY KEY, '
@@ -42,6 +58,7 @@ class AppDatabase {
                   'ascent_m REAL NOT NULL, kcal REAL NOT NULL, '
                   'splits TEXT NOT NULL, route TEXT NOT NULL)',
               'CREATE TABLE settings(k TEXT PRIMARY KEY, v TEXT NOT NULL)',
+              ..._version2,
             ]) {
               await db.execute(sql);
             }
@@ -122,6 +139,32 @@ class AppDatabase {
 
   Future<void> deleteWorkout(int id) =>
       _db.delete('workouts', where: 'id = ?', whereArgs: [id]);
+
+  Future<List<LogEntry>> logs() async => [
+    for (final r in await _db.query('logs', orderBy: 'at'))
+      ?LogEntry.fromRow(r),
+  ];
+
+  Future<void> putLog(LogEntry e) => _db.insert(
+    'logs',
+    e.toRow(),
+    conflictAlgorithm: ConflictAlgorithm.replace,
+  );
+
+  Future<void> deleteLog(int id) =>
+      _db.delete('logs', where: 'id = ?', whereArgs: [id]);
+
+  /// Finished quests as (day, quest id) with the XP they earned.
+  Future<Map<(String, String), int>> quests() async => {
+    for (final r in await _db.query('quests'))
+      (r['day']! as String, r['quest']! as String): r['xp']! as int,
+  };
+
+  Future<void> putQuest(String day, String quest, int xp) => _db.insert(
+    'quests',
+    {'day': day, 'quest': quest, 'xp': xp},
+    conflictAlgorithm: ConflictAlgorithm.ignore,
+  );
 
   Future<Map<String, String>> settings() async => {
     for (final r in await _db.query('settings'))

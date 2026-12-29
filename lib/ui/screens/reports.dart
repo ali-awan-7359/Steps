@@ -5,8 +5,10 @@ import '../../data/models.dart';
 import '../../logic/coach.dart';
 import '../../logic/dates.dart';
 import '../../logic/metrics.dart';
+import '../theme.dart';
 import '../widgets/bar_chart.dart';
 import '../widgets/common.dart';
+import '../widgets/heatmap.dart';
 
 enum Period { day, week, month, year }
 
@@ -105,41 +107,76 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
             ],
           ),
-          Panel(child: _chart(app, from, days)),
           Panel(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                StatRow([
-                  Stat(fmtInt(total), 'steps'),
-                  if (_period != Period.day)
-                    Stat(
-                      fmtInt(
-                        recorded.isEmpty
-                            ? 0
-                            : (total / recorded.length).round(),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  spacing: 8,
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        child: Text(
+                          fmtInt(total),
+                          style: const TextStyle(
+                            fontSize: 42,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
-                      'daily average',
                     ),
-                  Stat(
-                    app.units
-                        .distance(app.body.distanceM(total))
-                        .toStringAsFixed(1),
-                    app.units.distanceUnit,
-                  ),
-                ]),
-                const SizedBox(height: 16),
-                StatRow([
-                  Stat(fmtInt(app.body.stepKcal(total).round()), 'kcal'),
-                  Stat(fmtDuration(active), 'active'),
-                  Stat('$met / ${recorded.length}', 'goals reached'),
-                ]),
+                    const Text('steps'),
+                  ],
+                ),
+                _comparison(app, total, from, to),
+                const SizedBox(height: 14),
+                _chart(app, from, days),
               ],
             ),
+          ),
+          TileGrid([
+            if (_period != Period.day)
+              MetricTile(
+                Icons.trending_up,
+                Look.of(context).accent.from,
+                fmtInt(
+                  recorded.isEmpty ? 0 : (total / recorded.length).round(),
+                ),
+                'daily average',
+              ),
+            MetricTile(
+              Icons.flag,
+              Hue.fast,
+              '$met / ${recorded.length}',
+              'goals reached',
+            ),
+            MetricTile(
+              Icons.place,
+              Hue.distance,
+              app.units.distance(app.body.distanceM(total)).toStringAsFixed(1),
+              app.units.distanceUnit,
+            ),
+            MetricTile(
+              Icons.local_fire_department,
+              Hue.energy,
+              fmtInt(app.body.stepKcal(total).round()),
+              'kcal',
+            ),
+            MetricTile(Icons.timer, Hue.time, fmtDuration(active), 'active'),
+          ], columns: 2),
+          Panel(
+            title: 'Activity calendar',
+            icon: Icons.calendar_month,
+            child: Heatmap(h),
           ),
           if (_period == Period.week || _period == Period.month)
             Panel(title: 'Day by day', child: _table(app, past)),
           Panel(
             title: 'Records',
+            icon: Icons.emoji_events,
+            color: Hue.fast,
             child: StatRow([
               Stat(
                 fmtInt(h.bestDay?.steps ?? 0),
@@ -153,6 +190,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
           Panel(
             title: 'Insights',
+            icon: Icons.lightbulb,
+            color: Hue.sleep,
             child: notes.isEmpty
                 ? const Note('Insights appear after a few days of walking.')
                 : Column(
@@ -163,6 +202,44 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// How this period compares with the same stretch of the one before.
+  Widget _comparison(AppState app, int total, DateTime from, DateTime to) {
+    final now = DateTime.now();
+    final before = switch (_period) {
+      Period.day => addDays(from, -1),
+      Period.week => addDays(from, -7),
+      Period.month => addMonths(from, -1),
+      Period.year => DateTime(from.year - 1),
+    };
+    // An unfinished period is compared with equally many finished days.
+    final end = to.isAfter(now)
+        ? addDays(before, daysBetween(from, now))
+        : from;
+    final running = to.isAfter(now);
+    final mine = running ? total - app.history.day(now).steps : total;
+    final theirs = app.history
+        .range(before, end.isAfter(from) ? from : end)
+        .fold(0, (a, d) => a + d.steps);
+    if (theirs == 0 || mine == 0) return const SizedBox.shrink();
+    final pct = ((mine - theirs) / theirs * 100).round();
+    return Row(
+      spacing: 6,
+      children: [
+        Icon(
+          pct >= 0 ? Icons.arrow_upward : Icons.arrow_downward,
+          size: 18,
+          color: pct >= 0 ? Hue.time : Hue.energy,
+        ),
+        Flexible(
+          child: Note(
+            '${pct.abs()}% ${pct >= 0 ? 'more' : 'less'} than the previous '
+            '${_period.name}${running ? ' by this point' : ''}',
+          ),
+        ),
+      ],
     );
   }
 

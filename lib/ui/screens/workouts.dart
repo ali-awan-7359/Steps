@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
@@ -5,7 +7,9 @@ import '../../data/models.dart';
 import '../../logic/coach.dart';
 import '../../logic/dates.dart';
 import '../../logic/metrics.dart';
+import '../../logic/plans.dart';
 import '../../services/workout_tracker.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/route_map.dart';
 
@@ -28,13 +32,21 @@ class WorkoutsScreen extends StatefulWidget {
 class _WorkoutsScreenState extends State<WorkoutsScreen> {
   WorkoutType _type = WorkoutType.walk;
   bool _indoor = false;
-  IntervalPlan? _plan;
+  SessionPlan? _plan;
   bool _starting = false;
 
   void _open() => Navigator.push(
     context,
     MaterialPageRoute<void>(builder: (_) => LiveWorkout(widget.tracker)),
   );
+
+  Future<void> _startSession(TrainingPlan plan, SessionPlan session) {
+    setState(() {
+      _type = plan.type;
+      _plan = session;
+    });
+    return _start();
+  }
 
   Future<void> _start() async {
     setState(() => _starting = true);
@@ -44,7 +56,7 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
       await widget.tracker.start(
         _type,
         noGps: indoor,
-        intervals: _type.onFoot ? _plan : null,
+        session: _type.onFoot ? _plan : null,
       );
     }
     if (!mounted) return;
@@ -56,7 +68,7 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Workouts')),
+      appBar: AppBar(title: const Text('Train')),
       body: ListenableBuilder(
         listenable: widget.tracker,
         builder: (context, _) => PageList(
@@ -64,41 +76,206 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
             if (widget.tracker.status != TrackerStatus.idle)
               Panel(
                 title: '${widget.tracker.type.label} in progress',
-                child: FilledButton(
+                icon: workoutIcon(widget.tracker.type),
+                child: GradientButton(
                   onPressed: _open,
-                  child: Text(
-                    'Return to workout  ·  '
-                    '${fmtStopwatch(widget.tracker.elapsedMs)}',
-                  ),
+                  label:
+                      'Return to workout  ·  '
+                      '${fmtStopwatch(widget.tracker.elapsedMs)}',
                 ),
               )
             else
               _setup(app),
+            _plans(app),
             if (app.workouts.isEmpty)
               const Panel(
                 child: Note('Your finished workouts will be listed here.'),
               ),
             for (final w in app.workouts)
-              Card(
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  leading: Icon(workoutIcon(w.type)),
-                  title: Text(
-                    '${w.type.label}  ·  ${app.units.distanceText(w.distanceM)}',
-                  ),
-                  subtitle: Text(
-                    '${shortDay(w.start)}, ${clock(w.start)}  ·  '
-                    '${fmtStopwatch(w.movingMs)}',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(builder: (_) => WorkoutDetail(w)),
-                  ),
+              Panel(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => WorkoutDetail(w)),
+                ),
+                child: Row(
+                  spacing: 14,
+                  children: [
+                    if (w.hasRoute)
+                      RouteSketch(w.segments)
+                    else
+                      IconBubble(
+                        workoutIcon(w.type),
+                        Look.of(context).accent.from,
+                        size: 56,
+                      ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            app.units.distanceText(w.distanceM),
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Note(
+                            '${w.type.label}  ·  ${fmtStopwatch(w.movingMs)}  ·  '
+                            '${w.kcal.round()} kcal',
+                          ),
+                          Note('${shortDay(w.start)}, ${clock(w.start)}'),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right),
+                  ],
                 ),
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _typeButton(WorkoutType t, Accent accent) {
+    final on = _type == t;
+    final c = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: on,
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => setState(() => _type = t),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              colors: on
+                  ? [accent.from, accent.to]
+                  : [c.surfaceContainerHighest, c.surfaceContainerHighest],
+            ),
+          ),
+          child: Column(
+            spacing: 4,
+            children: [
+              Icon(
+                workoutIcon(t),
+                size: 28,
+                color: on ? onAccent : c.onSurfaceVariant,
+              ),
+              FittedBox(
+                child: Text(
+                  t.label,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: on ? onAccent : c.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _plans(AppState app) {
+    final plan = app.plan;
+    final next = app.nextSession;
+    if (plan != null) {
+      final busy = _starting || widget.tracker.status != TrackerStatus.idle;
+      return Panel(
+        title: plan.name,
+        icon: Icons.flag,
+        color: Hue.mood,
+        trailing: TextButton(
+          onPressed: () async {
+            if (next == null ||
+                await confirm(
+                  context,
+                  title: 'Leave ${plan.name}?',
+                  body: 'Your place in the plan will be forgotten.',
+                  action: 'Leave',
+                )) {
+              await app.startPlan(null);
+            }
+          },
+          child: Text(next == null ? 'Done' : 'Leave'),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            GradientBar(app.planDone / plan.sessions.length, color: Hue.mood),
+            Text(
+              next == null
+                  ? 'You finished the whole plan. Brilliant!'
+                  : '${app.planDone} of ${plan.sessions.length} sessions done',
+            ),
+            if (next != null) ...[
+              Text(
+                '${next.name}  ·  ${next.totalSec ~/ 60} min',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              StageStrip(next),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Hue.mood,
+                  foregroundColor: onAccent,
+                ),
+                onPressed: busy ? null : () => _startSession(plan, next),
+                child: const Text('Start session'),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+    return Panel(
+      title: 'Training plans',
+      icon: Icons.flag,
+      color: Hue.mood,
+      child: Column(
+        spacing: 16,
+        children: [
+          for (final p in TrainingPlan.all)
+            Row(
+              spacing: 12,
+              children: [
+                IconBubble(workoutIcon(p.type), Hue.mood, size: 44),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p.name,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Note(
+                        '${p.detail}. ${p.weeks} weeks, ${p.perWeek} a week.',
+                      ),
+                    ],
+                  ),
+                ),
+                FilledButton.tonal(
+                  onPressed: () => app.startPlan(p),
+                  child: const Text('Join'),
+                ),
+              ],
+            ),
+          const Note(
+            'If you have a health condition or have not exercised for a long '
+            'time, check with your doctor first.',
+          ),
+        ],
       ),
     );
   }
@@ -108,24 +285,22 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
     final canInterval =
         _type.onFoot && (!_indoor || app.source.runsInBackground);
     if (!canInterval) _plan = null;
+    final accent = Look.of(context).accent;
     return Panel(
       title: 'New workout',
+      icon: Icons.play_arrow,
+      color: accent.from,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
+          Row(
             spacing: 8,
             children: [
               for (final t in WorkoutType.values)
-                ChoiceChip(
-                  avatar: Icon(workoutIcon(t), size: 18),
-                  showCheckmark: false,
-                  label: Text(t.label),
-                  selected: _type == t,
-                  onSelected: (_) => setState(() => _type = t),
-                ),
+                Expanded(child: _typeButton(t, accent)),
             ],
           ),
+          const SizedBox(height: 8),
           if (_type.onFoot)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -136,34 +311,152 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
             ),
           if (canInterval) ...[
             const SizedBox(height: 8),
-            DropdownMenu<IntervalPlan?>(
+            DropdownMenu<SessionPlan?>(
               key: ValueKey(_type),
               expandedInsets: EdgeInsets.zero,
-              label: const Text('Interval coach'),
+              label: const Text('Coach'),
               initialSelection: _plan,
               onSelected: (p) => setState(() => _plan = p),
               dropdownMenuEntries: [
                 const DropdownMenuEntry(value: null, label: 'Off'),
-                for (final p in IntervalPlan.presets)
+                for (final p in SessionPlan.presets)
                   DropdownMenuEntry(
                     value: p,
-                    label:
-                        '${p.name}: ${p.rounds} × ${p.fastSec ~/ 60} min fast, '
-                        '${p.slowSec ~/ 60} min easy',
+                    label: '${p.name}, ${p.totalSec ~/ 60} min',
                   ),
               ],
             ),
           ],
           const SizedBox(height: 16),
-          FilledButton.icon(
+          GradientButton(
             onPressed: _starting ? null : _start,
-            icon: const Icon(Icons.play_arrow),
-            label: const Text('Start'),
+            icon: Icons.play_arrow,
+            label: 'Start ${_type.label.toLowerCase()}',
           ),
         ],
       ),
     );
   }
+}
+
+Color effortColor(Effort e) => switch (e) {
+  Effort.easy => Hue.distance,
+  Effort.brisk => Hue.fast,
+  Effort.run => Hue.heart,
+};
+
+/// The stages of a session side by side, as wide as they are long.
+class StageStrip extends StatelessWidget {
+  const StageStrip(this.plan, {super.key, this.current});
+
+  final SessionPlan plan;
+  final int? current;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 8,
+    children: [
+      Row(
+        spacing: 2,
+        children: [
+          for (final (i, s) in plan.stages.indexed)
+            Expanded(
+              flex: s.seconds,
+              child: Container(
+                height: s.effort == Effort.easy ? 14 : 26,
+                decoration: BoxDecoration(
+                  color: effortColor(s.effort).withValues(
+                    alpha: current == null || current == i ? 1 : .35,
+                  ),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+        ],
+      ),
+      Wrap(
+        spacing: 14,
+        children: [
+          for (final e in Effort.values)
+            if (plan.stages.any((s) => s.effort == e))
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 5,
+                children: [
+                  Icon(Icons.circle, size: 10, color: effortColor(e)),
+                  Note(e.label),
+                ],
+              ),
+        ],
+      ),
+    ],
+  );
+}
+
+/// The route as a small drawing, without loading a map.
+class RouteSketch extends StatelessWidget {
+  const RouteSketch(this.segments, {super.key});
+
+  final List<List<RoutePoint>> segments;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 56,
+    height: 56,
+    padding: const EdgeInsets.all(9),
+    decoration: BoxDecoration(
+      color: Look.of(context).accent.from.withValues(alpha: .14),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: CustomPaint(
+      painter: _SketchPainter(segments, Look.of(context).accent),
+    ),
+  );
+}
+
+class _SketchPainter extends CustomPainter {
+  _SketchPainter(this.segments, this.accent);
+
+  final List<List<RoutePoint>> segments;
+  final Accent accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final all = [for (final s in segments) ...s];
+    double lo(num Function(RoutePoint) f) => all.map(f).reduce(math.min) + .0;
+    double hi(num Function(RoutePoint) f) => all.map(f).reduce(math.max) + .0;
+    final south = lo((p) => p.lat), north = hi((p) => p.lat);
+    final west = lo((p) => p.lng), east = hi((p) => p.lng);
+    // Longitude degrees are narrower away from the equator.
+    final squeeze = math.cos((south + north) / 2 * math.pi / 180);
+    final span = math.max(
+      math.max(north - south, (east - west) * squeeze),
+      1e-6,
+    );
+    final k = size.width / span;
+    final dx = (size.width - (east - west) * squeeze * k) / 2;
+    final dy = (size.height - (north - south) * k) / 2;
+    final pen = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..shader = LinearGradient(colors: [accent.from, accent.to])
+          .createShader(Offset.zero & size);
+    for (final s in segments) {
+      canvas.drawPath(
+        Path()..addPolygon([
+          for (final p in s)
+            Offset(dx + (p.lng - west) * squeeze * k, dy + (north - p.lat) * k),
+        ], false),
+        pen,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SketchPainter o) => o.segments != segments;
 }
 
 class LiveWorkout extends StatelessWidget {
@@ -230,18 +523,32 @@ class LiveWorkout extends StatelessWidget {
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
-                      if (tracker.plan != null)
+                      if (tracker.plan case final plan?) ...[
                         Text(
                           phase == null
-                              ? 'Intervals complete'
-                              : '${phase.fast ? 'Fast' : 'Easy'}  '
-                                    '${fmtStopwatch(phase.remainingSec * 1000)}  ·  '
-                                    'round ${phase.round} of ${tracker.plan!.rounds}',
-                          style: t.titleLarge,
+                              ? 'Session complete'
+                              : '${phase.stage.effort.label}  '
+                                    '${fmtStopwatch(phase.remainingSec * 1000)}',
+                          style: t.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: phase == null
+                                ? null
+                                : effortColor(phase.stage.effort),
+                          ),
                         ),
+                        Note(
+                          phase?.next == null
+                              ? ' '
+                              : 'Next: ${phase!.next!.effort.label.toLowerCase()} '
+                                    'for ${fmtStopwatch(phase.next!.seconds * 1000)}',
+                        ),
+                        const SizedBox(height: 8),
+                        StageStrip(plan, current: phase?.index ?? -1),
+                      ],
                       Text(
                         fmtStopwatch(tracker.elapsedMs),
                         style: t.displayLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
@@ -280,9 +587,9 @@ class LiveWorkout extends StatelessWidget {
                             ),
                           ),
                           Expanded(
-                            child: FilledButton(
+                            child: GradientButton(
                               onPressed: () => _finish(context),
-                              child: const Text('Finish'),
+                              label: 'Finish',
                             ),
                           ),
                         ],

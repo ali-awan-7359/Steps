@@ -16,11 +16,15 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var permissionResult: MethodChannel.Result? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private val updater by lazy { UpdateInstaller(this) }
+    private val health by lazy { HealthBridge(this) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MethodChannel(messenger, "steps/sensor").setMethodCallHandler(::handle)
+        MethodChannel(messenger, "steps/updater").setMethodCallHandler(updater::handle)
+        MethodChannel(messenger, "steps/health").setMethodCallHandler(health::handle)
         EventChannel(messenger, "steps/live").setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
                 StepStore.get(this@MainActivity).listener = { events.success(null) }
@@ -39,7 +43,13 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         keepAwake(false)
+        health.close()
         super.onDestroy()
+    }
+
+    @Deprecated("FlutterActivity has no newer replacement")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!health.onActivityResult(requestCode)) super.onActivityResult(requestCode, resultCode, data)
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -56,6 +66,8 @@ class MainActivity : FlutterActivity() {
                     .putFloat("strideM", call.argument<Double>("strideM")!!.toFloat())
                     .putFloat("kcalPerStep", call.argument<Double>("kcalPerStep")!!.toFloat())
                     .putBoolean("imperial", call.argument<Boolean>("imperial")!!)
+                    .putInt("accentFrom", call.argument<Number>("accentFrom")!!.toInt())
+                    .putInt("accentTo", call.argument<Number>("accentTo")!!.toInt())
                     .apply()
                 StepService.start(this)
                 result.success(null)

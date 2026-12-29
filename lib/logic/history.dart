@@ -105,6 +105,8 @@ class StepHistory {
     return best;
   }
 
+  int get goalDays => _days.keys.where(metGoal).length;
+
   DayStat? get bestDay => _days.isEmpty
       ? null
       : _days.values.reduce((a, b) => b.steps > a.steps ? b : a);

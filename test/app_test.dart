@@ -1,5 +1,5 @@
-import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,78 +8,14 @@ import 'package:steps/app_state.dart';
 import 'package:steps/data/database.dart';
 import 'package:steps/data/models.dart';
 import 'package:steps/logic/dates.dart';
-import 'package:steps/logic/metrics.dart';
+import 'package:steps/logic/coach.dart';
+import 'package:steps/logic/plans.dart';
 import 'package:steps/main.dart';
 import 'package:steps/services/backup.dart';
-import 'package:steps/services/reminders.dart';
-import 'package:steps/services/step_source.dart';
+import 'package:steps/services/health_link.dart';
 import 'package:steps/services/workout_tracker.dart';
 
-class FakeSource implements StepSource {
-  final rows = <HourStat>[];
-  bool granted = true;
-  final live = StreamController<void>.broadcast();
-  int? goal;
-
-  @override
-  bool get canPause => true;
-  @override
-  bool get hasBatterySetting => true;
-  @override
-  bool get runsInBackground => true;
-  @override
-  Stream<void> get changes => live.stream;
-  @override
-  Future<bool> available() async => true;
-  @override
-  Future<bool> hasPermission() async => granted;
-  @override
-  Future<bool> requestPermission() async => granted = true;
-  @override
-  Future<List<HourStat>> hourly(DateTime from) async => [
-    for (final r in rows)
-      if (!r.hour.isBefore(from)) r,
-  ];
-  @override
-  Future<void> configure({
-    required int goal,
-    required BodyMetrics body,
-    required bool imperial,
-  }) async => this.goal = goal;
-  @override
-  Future<bool> isPaused() async => false;
-  @override
-  Future<bool> batteryUnrestricted() async => true;
-  @override
-  Future<void> reset() async => rows.clear();
-  @override
-  Future<void> start() async {}
-  @override
-  Future<void> setPaused(bool v) async {}
-  @override
-  Future<void> keepAwake(bool v) async {}
-  @override
-  Future<void> requestBatteryUnrestricted() async {}
-  @override
-  Future<void> openSettings() async {}
-}
-
-class FakeReminders implements Reminders {
-  @override
-  Future<void> init() async {}
-  @override
-  Future<bool> requestPermission() async => true;
-  @override
-  Future<void> cue(String title, String body) async {}
-  @override
-  Future<void> schedule({
-    required int? walkAt,
-    required bool water,
-    required DateTime now,
-  }) async {}
-  @override
-  Future<void> cancelAll() async {}
-}
+import 'fakes.dart';
 
 void main() {
   sqfliteFfiInit();
@@ -87,13 +23,16 @@ void main() {
 
   late AppState app;
   late FakeSource source;
+  late FakeHealth health;
 
   setUp(() async {
     source = FakeSource();
+    health = FakeHealth();
     app = AppState(
       await AppDatabase.open(inMemoryDatabasePath),
       source,
       FakeReminders(),
+      health,
     );
     await app.load();
   });
@@ -172,6 +111,110 @@ void main() {
     expect(app.waterOn(DateTime.now()), 300);
   });
 
+  test('version 1.0 data survives the upgrade', () async {
+    final dir = await Directory.systemTemp.createTemp('steps');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/old.db';
+    final old = await openDatabase(
+      path,
+      version: 1,
+      onCreate: (db, _) async {
+        for (final sql in [
+          'CREATE TABLE hourly(hour INTEGER PRIMARY KEY, '
+              'steps INTEGER NOT NULL, active_ms INTEGER NOT NULL)',
+          'CREATE TABLE goals(day TEXT PRIMARY KEY, goal INTEGER NOT NULL)',
+          'CREATE TABLE water(id INTEGER PRIMARY KEY, '
+              'at INTEGER NOT NULL, ml INTEGER NOT NULL)',
+          'CREATE TABLE weights(day TEXT PRIMARY KEY, kg REAL NOT NULL)',
+          'CREATE TABLE workouts(id INTEGER PRIMARY KEY, '
+              'type TEXT NOT NULL, start_ms INTEGER NOT NULL, '
+              'end_ms INTEGER NOT NULL, moving_ms INTEGER NOT NULL, '
+              'distance_m REAL NOT NULL, steps INTEGER NOT NULL, '
+              'ascent_m REAL NOT NULL, kcal REAL NOT NULL, '
+              'splits TEXT NOT NULL, route TEXT NOT NULL)',
+          'CREATE TABLE settings(k TEXT PRIMARY KEY, v TEXT NOT NULL)',
+        ]) {
+          await db.execute(sql);
+        }
+      },
+    );
+    final hour = hourOf(DateTime.now());
+    await old.insert('hourly', {
+      'hour': hour.millisecondsSinceEpoch,
+      'steps': 1234,
+      'active_ms': 5,
+    });
+    await old.insert('settings', {'k': 'onboarded', 'v': '1'});
+    await old.close();
+
+    final upgraded = AppState(
+      await AppDatabase.open(path),
+      source,
+      FakeReminders(),
+      health,
+    );
+    await upgraded.load();
+    expect(upgraded.history.totalSteps, 1234);
+    expect(upgraded.onboarded, isTrue);
+    await upgraded.putLog(
+      LogEntry(kind: LogKind.mood, at: DateTime.now(), value: 4),
+    );
+    expect(upgraded.logsOf(LogKind.mood), hasLength(1));
+    await upgraded.db.close();
+  });
+
+  test('quests and the goal are rewarded once', () async {
+    await app.set('onboarded', '1');
+    await app.setGoal(500);
+    source.rows.add(HourStat(hourOf(DateTime.now()), 40000, 3600000));
+    await app.addWater(5000);
+    await app.putLog(
+      LogEntry(kind: LogKind.mood, at: DateTime.now(), value: 5),
+    );
+    await app.resume();
+    expect(app.celebration.value, 'Goal reached!');
+    final finished = app.questsFinished;
+    expect(finished, greaterThan(0));
+    app.celebration.value = null;
+    await app.sync();
+    await app.load();
+    await app.resume();
+    expect(app.questsFinished, finished);
+    expect(app.celebration.value, isNull);
+  });
+
+  test('health history fills gaps and is not repeated', () async {
+    final now = DateTime.now(), today = dayOf(now);
+    source.rows.add(HourStat(hourOf(now), 300, 0));
+    await app.resume();
+    await app.setWeight(today, 80);
+    final night = LogEntry(
+      kind: LogKind.sleep,
+      at: addDays(today, -1).add(const Duration(hours: 23)),
+      end: today.add(const Duration(hours: 7)),
+    );
+    health.data = HealthData(
+      [HourStat(addDays(today, -3).add(const Duration(hours: 9)), 7000, 0)],
+      [WeightEntry(now, 99), WeightEntry(addDays(now, -4), 82)],
+      [night],
+    );
+    expect(await app.linkHealth(), isTrue);
+    await app.syncHealth();
+    expect(app.history.totalSteps, 7300);
+    expect(app.weights.map((w) => w.kg), [82, 80]);
+    expect(app.logsOf(LogKind.sleep), hasLength(1));
+    expect(health.written.every((h) => h.steps == 300), isTrue);
+  });
+
+  test('a plan moves on when its session is finished', () async {
+    final plan = TrainingPlan.all.first;
+    await app.startPlan(plan);
+    await app.finishSession(SessionPlan.presets.first);
+    expect(app.planDone, 0);
+    await app.finishSession(plan.sessions.first);
+    expect(app.nextSession, same(plan.sessions[1]));
+  });
+
   test('indoor workout counts only steps taken while running', () async {
     final hour = hourOf(DateTime.now());
     source.rows.add(HourStat(hour, 1000, 0));
@@ -213,14 +256,28 @@ void main() {
       await app.set('journey', 'camino');
       await app.setWeight(addDays(today, -5), 80);
       await app.setWeight(today, 79);
-      await tester.pumpWidget(StepsApp(app: app, tracker: WorkoutTracker(app)));
+      await tester.pumpWidget(
+        StepsApp(
+          app: app,
+          tracker: WorkoutTracker(app),
+          updater: FakeUpdater(),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('3,000'), findsWidgets);
 
-      for (final tab in ['Reports', 'Workouts', 'Health', 'You']) {
+      for (final tab in ['Reports', 'Train', 'Wellbeing', 'You']) {
         await tester.tap(find.text(tab).last);
         await tester.pumpAndSettle();
-        await tester.drag(find.byType(ListView), const Offset(0, -500));
+        for (var i = 0; i < 5; i++) {
+          await tester.drag(find.byType(ListView), const Offset(0, -500));
+          await tester.pumpAndSettle();
+        }
+      }
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 5; i++) {
+        await tester.drag(find.byType(ListView).last, const Offset(0, -500));
         await tester.pumpAndSettle();
       }
     });
@@ -230,7 +287,9 @@ void main() {
     tester.view.physicalSize = const Size(412, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(StepsApp(app: app, tracker: WorkoutTracker(app)));
+    await tester.pumpWidget(
+      StepsApp(app: app, tracker: WorkoutTracker(app), updater: FakeUpdater()),
+    );
     await tester.tap(find.text('Start counting'));
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsOneWidget);

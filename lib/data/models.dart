@@ -142,3 +142,60 @@ class Workout {
     ],
   );
 }
+
+/// Things logged by hand (or read from Health Connect) in the wellbeing tab.
+enum LogKind {
+  sleep,
+  fast,
+  mood,
+  heart,
+  waist,
+  chest,
+  hips;
+
+  /// Measured from a start to an end, rather than at one moment.
+  bool get isSpan => this == sleep || this == fast;
+}
+
+class LogEntry {
+  const LogEntry({
+    this.id,
+    required this.kind,
+    required this.at,
+    this.value = 0,
+    this.end,
+  });
+
+  final int? id;
+  final LogKind kind;
+  final DateTime at;
+
+  /// Mood 1-5, beats per minute, centimetres, or the target hours of a fast.
+  final double value;
+
+  /// Null for single moments and for a fast that is still running.
+  final DateTime? end;
+
+  Duration lengthAt(DateTime now) => (end ?? now).difference(at);
+
+  Map<String, Object?> toRow() => {
+    if (id != null) 'id': id,
+    'kind': kind.name,
+    'at': at.millisecondsSinceEpoch,
+    'value': value,
+    'end_at': end?.millisecondsSinceEpoch ?? 0,
+  };
+
+  static LogEntry? fromRow(Map<String, Object?> r) {
+    final kind = LogKind.values.asNameMap()[r['kind']];
+    if (kind == null) return null;
+    final end = (r['end_at']! as num).toInt();
+    return LogEntry(
+      id: r['id'] as int?,
+      kind: kind,
+      at: DateTime.fromMillisecondsSinceEpoch((r['at']! as num).toInt()),
+      value: (r['value']! as num).toDouble(),
+      end: end == 0 ? null : DateTime.fromMillisecondsSinceEpoch(end),
+    );
+  }
+}

@@ -1,7 +1,6 @@
 package com.aliawan.steps
 
 import android.Manifest
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -24,7 +23,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import java.text.NumberFormat
-import java.util.Locale
 
 /** Keeps listening to the step counter while the app is closed. */
 class StepService : Service(), SensorEventListener {
@@ -63,9 +61,10 @@ class StepService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_TOGGLE) store.paused = !store.paused
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH else 0
         try {
-            ServiceCompat.startForeground(this, ID_LIVE, build(store.todaySteps()), type)
+            ServiceCompat.startForeground(this, ID_LIVE, StepNotification.build(this, CH_LIVE, TodayStats.load(this)), type)
         } catch (e: RuntimeException) {
             // Permission revoked, or a background start was refused. The hardware
             // counter still runs, so opening the app catches up.
@@ -99,10 +98,10 @@ class StepService : Service(), SensorEventListener {
         val now = SystemClock.elapsedRealtime()
         if (!force && now - lastShown < SHOW_EVERY_MS) return
         lastShown = now
-        val steps = store.todaySteps()
-        notifications.notify(ID_LIVE, build(steps))
-        StepWidget.update(this, steps)
-        celebrate(steps)
+        val today = TodayStats.load(this)
+        notifications.notify(ID_LIVE, StepNotification.build(this, CH_LIVE, today))
+        StepWidget.update(this, today)
+        celebrate(today.steps)
     }
 
     private fun celebrate(steps: Long) {
@@ -123,32 +122,9 @@ class StepService : Service(), SensorEventListener {
         )
     }
 
-    private fun build(steps: Long): Notification {
-        val prefs = StepStore.prefs(this)
-        val goal = prefs.getInt("goal", DEFAULT_GOAL)
-        val km = steps * prefs.getFloat("strideM", 0.7f) / 1000
-        val imperial = prefs.getBoolean("imperial", false)
-        val distance = String.format(
-            Locale.getDefault(), "%.2f %s", if (imperial) km / 1.609344f else km, if (imperial) "mi" else "km",
-        )
-        val kcal = (steps * prefs.getFloat("kcalPerStep", 0.025f)).toInt()
-        val detail = if (store.paused) "Counting is paused" else "$distance  ·  $kcal kcal  ·  goal ${format(goal.toLong())}"
-        return NotificationCompat.Builder(this, CH_LIVE)
-            .setSmallIcon(R.drawable.ic_steps)
-            .setContentTitle("${format(steps)} steps")
-            .setContentText(detail)
-            .setProgress(goal, steps.coerceAtMost(goal.toLong()).toInt(), false)
-            .setContentIntent(openApp(this))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .build()
-    }
-
     companion object {
         const val DEFAULT_GOAL = 8000
+        private const val ACTION_TOGGLE = "com.aliawan.steps.TOGGLE_PAUSE"
         private const val CH_LIVE = "steps_live"
         private const val CH_GOAL = "steps_goal"
         private const val ID_LIVE = 7001
@@ -174,6 +150,11 @@ class StepService : Service(), SensorEventListener {
                 Log.w("StepService", "Background start refused", e)
             }
         }
+
+        fun togglePause(context: Context): PendingIntent = PendingIntent.getForegroundService(
+            context, 1, Intent(context, StepService::class.java).setAction(ACTION_TOGGLE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
         fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),

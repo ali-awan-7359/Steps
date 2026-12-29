@@ -28,7 +28,7 @@ android {
         applicationId = "com.aliawan.steps"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = 26 // Needed by Health Connect.
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -37,6 +37,8 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
+
+    testOptions.unitTests.isIncludeAndroidResources = true
 
     signingConfigs {
         if (!releaseKey.isEmpty) {
@@ -68,6 +70,9 @@ flutter {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
 }

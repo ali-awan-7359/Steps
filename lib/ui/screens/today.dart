@@ -1,16 +1,24 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../app_state.dart';
 import '../../logic/coach.dart';
 import '../../logic/dates.dart';
 import '../../logic/metrics.dart';
+import '../../logic/quests.dart';
+import '../../services/updater.dart';
+import '../theme.dart';
 import '../widgets/bar_chart.dart';
 import '../widgets/common.dart';
+import '../widgets/pace_chart.dart';
 import '../widgets/progress_ring.dart';
+import '../widgets/update_card.dart';
+import 'share_card.dart';
 
 class TodayScreen extends StatelessWidget {
-  const TodayScreen({super.key});
+  const TodayScreen({super.key, required this.updater, required this.onTrain});
+
+  final Updater updater;
+  final VoidCallback onTrain;
 
   @override
   Widget build(BuildContext context) {
@@ -19,114 +27,138 @@ class TodayScreen extends StatelessWidget {
     final day = app.history.day(now);
     final goal = app.history.goalOn(now);
     final hours = app.history.hoursOf(now);
-    final distance = app.body.distanceM(day.steps);
-    final kcal = app.body.stepKcal(day.steps).round();
-    final streak = app.history.currentStreak(now);
     final suggestion = suggestGoal(app.history, now);
-    final left = goal - day.steps;
+    final pace = paceReport(app.history, now);
     final t = Theme.of(context).textTheme;
+    final streak = app.history.currentStreak(now);
+    final session = app.nextSession;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(shortDay(now)),
-        actions: [
-          IconButton(
-            tooltip: 'Share today',
-            icon: const Icon(Icons.share_outlined),
-            onPressed: () => SharePlus.instance.share(
-              ShareParams(
-                text:
-                    'I walked ${fmtInt(day.steps)} steps today: '
-                    '${app.units.distanceText(distance)}, $kcal kcal.',
+        toolbarHeight: 72,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(switch (now.hour) {
+              < 5 => 'Night owl',
+              < 12 => 'Good morning',
+              < 18 => 'Good afternoon',
+              _ => 'Good evening',
+            }),
+            Text(
+              shortDay(now),
+              style: t.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
+          ],
+        ),
+        actions: [
+          Semantics(
+            label: '$streak day streak',
+            excludeSemantics: true,
+            child: Pill(Icons.local_fire_department, '$streak', Hue.energy),
           ),
-          if (app.source.canPause && app.access == StepAccess.granted)
-            IconButton(
-              tooltip: app.paused ? 'Resume counting' : 'Pause counting',
-              icon: Icon(app.paused ? Icons.play_arrow : Icons.pause),
-              onPressed: () => app.setPaused(!app.paused),
+          IconButton(
+            tooltip: 'Share today',
+            icon: const Icon(Icons.ios_share),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const ShareScreen()),
             ),
+          ),
         ],
       ),
       body: RefreshIndicator(
         onRefresh: app.resume,
         child: PageList(
           children: [
+            ListenableBuilder(
+              listenable: updater,
+              builder: (_, _) {
+                final r = updater.release;
+                final show = switch (updater.stage) {
+                  UpdateStage.available => r!.version != app.skippedUpdate,
+                  UpdateStage.downloading || UpdateStage.installing => true,
+                  _ => false,
+                };
+                return show
+                    ? UpdateCard(
+                        updater,
+                        onLater: () => app.set('skipped_update', r!.version),
+                      )
+                    : const SizedBox.shrink();
+              },
+            ),
             const _AccessNotice(),
-            Center(
-              child: Semantics(
-                label: '${fmtInt(day.steps)} of ${fmtInt(goal)} steps',
-                excludeSemantics: true,
-                child: ProgressRing(
-                  fraction: day.steps / goal,
-                  child: Column(
-                    children: [
-                      Text(
-                        fmtInt(day.steps),
-                        style: t.displayMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text('of ${fmtInt(goal)} steps', style: t.bodyLarge),
-                      const SizedBox(height: 4),
-                      Text(
-                        app.paused
-                            ? 'Paused'
-                            : left <= 0
-                            ? 'Goal reached'
-                            : '${fmtInt(left)} to go',
-                        style: t.bodyMedium,
-                      ),
-                    ],
-                  ),
-                ),
+            _hero(context, app, day.steps, goal),
+            _week(context, app, now),
+            TileGrid([
+              MetricTile(
+                Icons.place,
+                Hue.distance,
+                app.units
+                    .distance(app.body.distanceM(day.steps))
+                    .toStringAsFixed(2),
+                app.units.distanceUnit,
               ),
-            ),
-            Panel(
-              child: StatRow([
-                Stat(
-                  app.units.distance(distance).toStringAsFixed(2),
-                  app.units.distanceUnit,
-                  icon: Icons.place_outlined,
-                ),
-                Stat(
-                  '$kcal',
-                  'kcal',
-                  icon: Icons.local_fire_department_outlined,
-                ),
-                Stat(
-                  fmtDuration(day.activeMs),
-                  'active',
-                  icon: Icons.timer_outlined,
-                ),
-                Stat('$streak', 'day streak', icon: Icons.bolt_outlined),
-              ]),
-            ),
-            if (suggestion != null)
+              MetricTile(
+                Icons.local_fire_department,
+                Hue.energy,
+                fmtInt(app.body.stepKcal(day.steps).round()),
+                'kcal',
+              ),
+              MetricTile(
+                Icons.timer,
+                Hue.time,
+                fmtDuration(day.activeMs),
+                'active',
+              ),
+            ]),
+            _quests(context, app),
+            if (pace != null) _race(pace, now),
+            if (session != null)
               Panel(
-                title: 'Goal suggestion',
-                child: Row(
+                title: app.plan!.name,
+                icon: Icons.flag,
+                color: Hue.mood,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
                   children: [
-                    Expanded(
-                      child: Text(
-                        'Based on your last two weeks, '
-                        '${fmtInt(suggestion)} steps would suit you.',
-                      ),
+                    Text('${session.name}  ·  ${session.totalSec ~/ 60} min'),
+                    GradientBar(
+                      app.planDone / app.plan!.sessions.length,
+                      color: Hue.mood,
                     ),
-                    const SizedBox(width: 12),
                     FilledButton.tonal(
-                      onPressed: () => app.setGoal(suggestion),
-                      child: const Text('Use it'),
+                      onPressed: onTrain,
+                      child: const Text('Go to session'),
                     ),
                   ],
                 ),
               ),
+            if (suggestion != null)
+              Panel(
+                title: 'New goal?',
+                icon: Icons.lightbulb,
+                color: Hue.fast,
+                trailing: FilledButton.tonal(
+                  onPressed: () => app.setGoal(suggestion),
+                  child: const Text('Use it'),
+                ),
+                child: Text(
+                  'Going by your last two weeks, ${fmtInt(suggestion)} steps '
+                  'would suit you.',
+                ),
+              ),
             Panel(
               title: 'Steps by hour',
+              icon: Icons.bar_chart,
               child: BarChart(
                 values: hours,
                 highlight: now.hour,
+                height: 160,
                 axisLabel: (i) =>
                     i % 6 == 0 ? '${i.toString().padLeft(2, '0')}:00' : null,
                 describe: (i) =>
@@ -141,15 +173,13 @@ class TodayScreen extends StatelessWidget {
             if (app.journey case final j?)
               Panel(
                 title: j.name,
+                icon: Icons.explore,
+                color: Hue.distance,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 10,
                   children: [
-                    LinearProgressIndicator(
-                      value: (app.journeyKm / j.km).clamp(0, 1),
-                      minHeight: 8,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    const SizedBox(height: 8),
+                    GradientBar(app.journeyKm / j.km, color: Hue.distance),
                     Text(
                       app.journeyKm >= j.km
                           ? 'Journey complete!'
@@ -161,6 +191,201 @@ class TodayScreen extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _hero(BuildContext context, AppState app, int steps, int goal) {
+    final c = Theme.of(context).colorScheme;
+    final left = goal - steps;
+    return Column(
+      children: [
+        const SizedBox(height: 8),
+        Semantics(
+          label: '${fmtInt(steps)} of ${fmtInt(goal)} steps',
+          excludeSemantics: true,
+          child: ProgressRing(
+            fraction: steps / goal,
+            glow: true,
+            size: 272,
+            stroke: 26,
+            child: Column(
+              children: [
+                Icon(Icons.directions_walk, color: c.primary, size: 30),
+                TweenAnimationBuilder(
+                  tween: IntTween(begin: 0, end: steps),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 900),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, v, _) => Text(
+                    fmtInt(v),
+                    style: const TextStyle(
+                      fontSize: 60,
+                      height: 1.05,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Text(
+                  'of ${fmtInt(goal)} steps',
+                  style: TextStyle(fontSize: 17, color: c.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 6,
+          children: [
+            Flexible(
+              child: Text(
+                app.paused
+                    ? 'Counting is paused'
+                    : left <= 0
+                    ? 'Goal reached!'
+                    : '${fmtInt(left)} to go',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (app.source.canPause && app.access == StepAccess.granted)
+              IconButton(
+                tooltip: app.paused ? 'Resume counting' : 'Pause counting',
+                icon: Icon(app.paused ? Icons.play_circle : Icons.pause_circle),
+                color: c.onSurfaceVariant,
+                onPressed: () => app.setPaused(!app.paused),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _week(BuildContext context, AppState app, DateTime now) {
+    final c = Theme.of(context).colorScheme;
+    final start = weekStart(now);
+    return Panel(
+      child: Row(
+        children: [
+          for (var i = 0; i < 7; i++)
+            Expanded(
+              child: Builder(
+                builder: (_) {
+                  final d = addDays(start, i);
+                  final f = app.history.day(d).steps / app.history.goalOn(d);
+                  final today = i == now.weekday - 1;
+                  return Semantics(
+                    label:
+                        '${weekdayNames[i]}, '
+                        '${app.history.day(d).steps} steps',
+                    excludeSemantics: true,
+                    child: Column(
+                      spacing: 8,
+                      children: [
+                        Text(
+                          weekdayNames[i].substring(0, 1),
+                          style: TextStyle(
+                            fontWeight: today
+                                ? FontWeight.w800
+                                : FontWeight.w400,
+                            color: today ? c.primary : c.onSurfaceVariant,
+                          ),
+                        ),
+                        ProgressRing(
+                          fraction: f,
+                          size: 32,
+                          stroke: 5,
+                          child: f >= 1 ? const Icon(Icons.check) : null,
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _quests(BuildContext context, AppState app) {
+    final level = app.level;
+    final facts = app.facts;
+    final c = Theme.of(context).colorScheme;
+    return Panel(
+      title: 'Today’s quests',
+      icon: Icons.auto_awesome,
+      color: Hue.fast,
+      trailing: Pill(Icons.military_tech, 'Level ${level.number}', Hue.sleep),
+      child: Column(
+        spacing: 14,
+        children: [
+          for (final q in Quest.forDay(dayOf(DateTime.now())))
+            Builder(
+              builder: (_) {
+                final done = app.questDone(q);
+                return Row(
+                  spacing: 12,
+                  children: [
+                    ProgressRing(
+                      fraction: done ? 1 : q.progress(facts).clamp(0, .99),
+                      size: 40,
+                      stroke: 5,
+                      color: Hue.fast,
+                      child: done
+                          ? const Icon(
+                              Icons.check,
+                              color: Hue.fast,
+                              semanticLabel: 'Finished',
+                            )
+                          : null,
+                    ),
+                    Expanded(
+                      child: Text(
+                        q.title,
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: done ? c.onSurfaceVariant : null,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '+${q.xp} XP',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _race(PaceReport pace, DateTime now) {
+    final d = pace.differenceAt(now);
+    return Panel(
+      title: 'Race your usual day',
+      icon: Icons.speed,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Text(
+            d == 0
+                ? 'You are right on your usual pace.'
+                : '${fmtInt(d.abs())} steps ${d > 0 ? 'ahead of' : 'behind'} '
+                      'your usual. Heading for about '
+                      '${fmtInt((pace.projected / 100).round() * 100)}.',
+            style: const TextStyle(fontSize: 16),
+          ),
+          PaceChart(pace),
+        ],
       ),
     );
   }
@@ -176,21 +401,24 @@ class _AccessNotice extends StatelessWidget {
     return switch (app.access) {
       StepAccess.unavailable => const Panel(
         title: 'No step sensor',
+        icon: Icons.sensors_off,
+        color: Hue.heart,
         child: Text(
-          'This device has no step counter. Workouts, water and weight still '
-          'work.',
+          'This device has no step counter. Workouts and wellbeing still work.',
         ),
       ),
       StepAccess.denied => Panel(
         title: 'Steps are not being counted',
+        icon: Icons.sensors_off,
+        color: Hue.heart,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
           children: [
             const Text(
               'Allow access to physical activity so your phone can share its '
               'step count.',
             ),
-            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               children: [
@@ -209,15 +437,17 @@ class _AccessNotice extends StatelessWidget {
       ),
       StepAccess.granted when !app.batteryUnrestricted => Panel(
         title: 'Keep counting in the background',
+        icon: Icons.battery_saver,
+        color: Hue.time,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
           children: [
             const Text(
               'Your phone may close the step counter to save battery. Allow '
               'unrestricted battery use to prevent that. The step sensor itself '
               'uses very little power.',
             ),
-            const SizedBox(height: 8),
             FilledButton.tonal(
               onPressed: app.source.requestBatteryUnrestricted,
               child: const Text('Allow'),

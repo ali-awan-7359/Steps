@@ -4,32 +4,46 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
 import 'data/database.dart';
+import 'services/health_link.dart';
 import 'services/reminders.dart';
 import 'services/step_source.dart';
+import 'services/updater.dart';
 import 'services/workout_tracker.dart';
-import 'ui/screens/health.dart';
+import 'ui/screens/wellbeing.dart';
 import 'ui/screens/onboarding.dart';
 import 'ui/screens/reports.dart';
 import 'ui/screens/today.dart';
 import 'ui/screens/workouts.dart';
 import 'ui/screens/you.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/celebrate.dart';
 import 'ui/widgets/common.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final reminders = Reminders();
   await reminders.init();
-  final app = AppState(await AppDatabase.open(), StepSource(), reminders);
+  final app = AppState(
+    await AppDatabase.open(),
+    StepSource(),
+    reminders,
+    HealthLink(),
+  );
   await app.load();
-  runApp(StepsApp(app: app, tracker: WorkoutTracker(app)));
+  runApp(StepsApp(app: app, tracker: WorkoutTracker(app), updater: Updater()));
 }
 
 class StepsApp extends StatelessWidget {
-  const StepsApp({super.key, required this.app, required this.tracker});
+  const StepsApp({
+    super.key,
+    required this.app,
+    required this.tracker,
+    required this.updater,
+  });
 
   final AppState app;
   final WorkoutTracker tracker;
+  final Updater updater;
 
   @override
   Widget build(BuildContext context) => AppScope(
@@ -48,7 +62,7 @@ class StepsApp extends StatelessWidget {
           ),
           themeMode: app.themeMode,
           home: app.onboarded
-              ? HomeShell(tracker: tracker)
+              ? HomeShell(tracker: tracker, updater: updater)
               : const OnboardingScreen(),
         );
       },
@@ -57,9 +71,10 @@ class StepsApp extends StatelessWidget {
 }
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.tracker});
+  const HomeShell({super.key, required this.tracker, required this.updater});
 
   final WorkoutTracker tracker;
+  final Updater updater;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -78,6 +93,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<void> _begin(AppState app) async {
+    unawaited(widget.updater.check());
     await app.resume();
     if (await widget.tracker.recoverDraft() && mounted) {
       toast(context, 'Your unfinished workout was saved.');
@@ -91,30 +107,36 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: switch (_tab) {
-      0 => const TodayScreen(),
-      1 => const ReportsScreen(),
-      2 => WorkoutsScreen(tracker: widget.tracker),
-      3 => const HealthScreen(),
-      _ => YouScreen(tracker: widget.tracker),
-    },
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: _tab,
-      onDestinationSelected: (i) => setState(() => _tab = i),
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.directions_walk),
-          label: 'Today',
+  Widget build(BuildContext context) => Celebrate(
+    message: widget.tracker.app.celebration,
+    child: Scaffold(
+      body: switch (_tab) {
+        0 => TodayScreen(
+          updater: widget.updater,
+          onTrain: () => setState(() => _tab = 2),
         ),
-        NavigationDestination(icon: Icon(Icons.bar_chart), label: 'Reports'),
-        NavigationDestination(icon: Icon(Icons.route), label: 'Workouts'),
-        NavigationDestination(
-          icon: Icon(Icons.favorite_outline),
-          label: 'Health',
-        ),
-        NavigationDestination(icon: Icon(Icons.person_outline), label: 'You'),
-      ],
+        1 => const ReportsScreen(),
+        2 => WorkoutsScreen(tracker: widget.tracker),
+        3 => const WellbeingScreen(),
+        _ => YouScreen(tracker: widget.tracker, updater: widget.updater),
+      },
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.directions_walk),
+            label: 'Today',
+          ),
+          NavigationDestination(icon: Icon(Icons.bar_chart), label: 'Reports'),
+          NavigationDestination(
+            icon: Icon(Icons.fitness_center),
+            label: 'Train',
+          ),
+          NavigationDestination(icon: Icon(Icons.favorite), label: 'Wellbeing'),
+          NavigationDestination(icon: Icon(Icons.person), label: 'You'),
+        ],
+      ),
     ),
   );
 }

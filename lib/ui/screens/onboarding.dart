@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_state.dart';
 import '../../logic/dates.dart';
 import '../../logic/metrics.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -39,10 +40,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: SafeArea(
         child: PageList(
           children: [
-            const SizedBox(height: 24),
-            Text(
-              'Welcome to Steps',
-              style: Theme.of(context).textTheme.headlineMedium,
+            Container(
+              padding: const EdgeInsets.all(26),
+              decoration: BoxDecoration(
+                gradient: Look.of(context).gradient,
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.directions_walk, size: 52, color: onAccent),
+                  SizedBox(height: 12),
+                  Text(
+                    'Every step counts',
+                    style: TextStyle(
+                      color: onAccent,
+                      fontSize: 32,
+                      height: 1.1,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
             ),
             const Note(
               'Your height and weight are used to work out distance and '
@@ -87,9 +106,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               'Next, your phone will ask to share your physical activity. '
               'Without it, steps cannot be counted.',
             ),
-            FilledButton(
+            GradientButton(
               onPressed: _busy ? null : _done,
-              child: const Text('Start counting'),
+              label: 'Start counting',
             ),
           ],
         ),
@@ -107,7 +126,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     void Function(double) set,
   ) => Panel(
     title: label,
-    trailing: Text(value),
+    trailing: Text(
+      value,
+      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+    ),
     child: Slider(
       value: v,
       min: min,

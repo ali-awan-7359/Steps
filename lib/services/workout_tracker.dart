@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import '../app_state.dart';
 import '../data/models.dart';
 import '../logic/coach.dart';
+import '../logic/metrics.dart';
 import '../logic/route_recorder.dart';
 
 enum TrackerStatus { idle, running, paused }
@@ -21,7 +22,7 @@ class WorkoutTracker extends ChangeNotifier {
 
   TrackerStatus status = TrackerStatus.idle;
   WorkoutType type = WorkoutType.walk;
-  IntervalPlan? plan;
+  SessionPlan? plan;
   bool indoor = false;
   String? gpsProblem;
   RouteRecorder _route = RouteRecorder(WorkoutType.walk);
@@ -58,7 +59,7 @@ class WorkoutTracker extends ChangeNotifier {
       !indoor &&
       !_route.moving &&
       _route.segments.isNotEmpty;
-  IntervalPhase? get phase => plan?.at(elapsedMs ~/ 1000);
+  StageNow? get phase => plan?.at(elapsedMs ~/ 1000);
 
   /// Asks for location access. Returns a message when GPS cannot be used.
   static Future<String?> prepareGps() async {
@@ -80,13 +81,13 @@ class WorkoutTracker extends ChangeNotifier {
   Future<void> start(
     WorkoutType t, {
     bool noGps = false,
-    IntervalPlan? intervals,
+    SessionPlan? session,
   }) async {
     if (status != TrackerStatus.idle) return;
     status = TrackerStatus.running;
     type = t;
     indoor = noGps;
-    plan = intervals;
+    plan = session;
     gpsProblem = null;
     _route = RouteRecorder(t);
     _start = DateTime.now();
@@ -116,6 +117,12 @@ class WorkoutTracker extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  static String cueTitle(Effort e) => switch (e) {
+    Effort.easy => 'Take it easy',
+    Effort.brisk => 'Pick up the pace',
+    Effort.run => 'Start running',
+  };
 
   LocationSettings _gpsSettings() => Platform.isIOS
       ? AppleSettings(
@@ -159,17 +166,13 @@ class WorkoutTracker extends ChangeNotifier {
         _phase = index;
         HapticFeedback.heavyImpact();
         app.reminders.cue(
+          now == null ? 'Session complete' : cueTitle(now.stage.effort),
           now == null
-              ? 'Intervals complete'
-              : now.fast
-              ? 'Speed up'
-              : 'Slow down',
-          now == null
-              ? 'Great work. Cool down at an easy pace.'
-              : 'Round ${now.round} of ${plan.rounds}, '
-                    '${now.remainingSec ~/ 60} min '
-                    '${now.fast ? 'brisk' : 'easy'}',
+              ? 'Great work! Finish and save when you are ready.'
+              : 'For ${fmtStopwatch(now.remainingSec * 1000)}'
+                    '${now.next == null ? ', the last stage' : ''}',
         );
+        if (now == null) unawaited(app.finishSession(plan));
       }
     }
     if (_ticks % 15 == 0) {

@@ -110,14 +110,24 @@ class StepStore private constructor(private val context: Context) :
         return rows
     }
 
+    class Today(val steps: Long, val activeMs: Long, val hours: LongArray)
+
+    /** Today by clock hour, including readings that are not saved yet. */
     @Synchronized
-    fun todaySteps(): Long {
+    fun today(): Today {
         val start = dayStart(System.currentTimeMillis())
-        val saved = readableDatabase.rawQuery(
-            "SELECT COALESCE(SUM(steps), 0) FROM hourly WHERE hour >= ?",
-            arrayOf(start.toString()),
-        ).use { it.moveToFirst(); it.getLong(0) }
-        return saved + pending.filterKeys { it >= start }.values.sumOf { it.steps }
+        val hours = LongArray(24)
+        var active = 0L
+        fun add(hour: Long, steps: Long, activeMs: Long) {
+            val h = Calendar.getInstance().apply { timeInMillis = hour }.get(Calendar.HOUR_OF_DAY)
+            hours[h] += steps
+            active += activeMs
+        }
+        readableDatabase.rawQuery(
+            "SELECT hour, steps, active_ms FROM hourly WHERE hour >= ?", arrayOf(start.toString()),
+        ).use { while (it.moveToNext()) add(it.getLong(0), it.getLong(1), it.getLong(2)) }
+        for ((hour, b) in pending) if (hour >= start) add(hour, b.steps, b.activeMs)
+        return Today(hours.sum(), active, hours)
     }
 
     /** Forgets all steps but keeps the counter position, so counting resumes from zero. */
@@ -142,7 +152,7 @@ class StepStore private constructor(private val context: Context) :
         fun prefs(context: Context) =
             context.getSharedPreferences("step_config", Context.MODE_PRIVATE)!!
 
-        private fun hourStart(t: Long): Long = Calendar.getInstance().run {
+        fun hourStart(t: Long): Long = Calendar.getInstance().run {
             timeInMillis = t
             set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             timeInMillis
