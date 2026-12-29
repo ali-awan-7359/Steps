@@ -1,0 +1,176 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:steps/data/models.dart';
+import 'package:steps/logic/coach.dart';
+import 'package:steps/logic/dates.dart';
+import 'package:steps/logic/history.dart';
+import 'package:steps/logic/metrics.dart';
+import 'package:steps/logic/route_recorder.dart';
+import 'package:steps/ui/widgets/bar_chart.dart';
+
+StepHistory historyOf(DateTime lastDay, List<int> steps) {
+  final h = StepHistory()..goals[DateTime(2020)] = 1000;
+  h.merge([
+    for (final (i, s) in steps.indexed)
+      HourStat(
+        addDays(lastDay, i - steps.length + 1).add(const Duration(hours: 9)),
+        s,
+        s * 500,
+      ),
+  ]);
+  return h;
+}
+
+void main() {
+  final now = DateTime(2026, 6, 17, 15); // A Wednesday.
+  final today = dayOf(now);
+
+  group('history', () {
+    test('merging the same reading twice counts it once', () {
+      final h = StepHistory();
+      final hour = DateTime(2026, 6, 17, 9);
+      expect(h.merge([HourStat(hour, 500, 1000)]), hasLength(1));
+      expect(h.merge([HourStat(hour, 500, 1000)]), isEmpty);
+      h.merge([HourStat(hour, 300, 0)]);
+      expect(h.day(now).steps, 500);
+      h.merge([HourStat(hour, 800, 2000)]);
+      expect(h.day(now).steps, 800);
+      expect(h.day(now).activeMs, 2000);
+      expect(h.totalSteps, 800);
+    });
+
+    test('an unfinished today does not break the streak', () {
+      expect(historyOf(today, [1200, 1500, 10]).currentStreak(now), 2);
+      expect(historyOf(today, [1200, 1500, 1000]).currentStreak(now), 3);
+      expect(historyOf(today, [1200, 0, 1000]).currentStreak(now), 1);
+    });
+
+    test('longest streak is found in the past', () {
+      expect(
+        historyOf(today, [2000, 2000, 2000, 0, 2000]).longestStreak(now),
+        3,
+      );
+    });
+
+    test('changing the goal leaves earlier days alone', () {
+      final h = historyOf(today, [1200, 1200]);
+      h.goals[today] = 5000;
+      expect(h.metGoal(addDays(today, -1)), isTrue);
+      expect(h.metGoal(today), isFalse);
+      expect(h.goalOn(DateTime(2019)), 1000);
+    });
+  });
+
+  group('coach', () {
+    test('suggests a goal from the recent median', () {
+      final h = historyOf(addDays(today, -1), List.filled(10, 6000));
+      expect(suggestGoal(h, now), 6500);
+      h.goals[today] = 6500;
+      expect(suggestGoal(h, now), isNull);
+    });
+
+    test('needs a week of data', () {
+      expect(suggestGoal(historyOf(today, [9000, 9000]), now), isNull);
+    });
+
+    test('compares like with like in the week insight', () {
+      final h = historyOf(addDays(today, -1), List.filled(9, 1000));
+      expect(
+        insights(h, now).first,
+        'You are level with this point last week.',
+      );
+    });
+
+    test('interval phases switch and end on time', () {
+      const p = IntervalPlan('t', 60, 120, 2);
+      expect(p.at(0)!.fast, isTrue);
+      expect(p.at(59)!.remainingSec, 1);
+      expect(p.at(60)!.fast, isFalse);
+      expect(p.at(180)!.round, 2);
+      expect(p.at(180)!.index, 2);
+      expect(p.at(360), isNull);
+    });
+  });
+
+  group('route', () {
+    // One degree of latitude is about 111,195 m on the sphere used.
+    RoutePoint p(double metres, int sec, [double alt = 0]) =>
+        RoutePoint(metres / 111194.93, 0, alt, sec * 1000);
+
+    test('measures distance, moving time and splits', () {
+      final r = RouteRecorder(WorkoutType.run);
+      for (var i = 0; i <= 420; i++) {
+        r.add(p(i * 5.0, i * 2), 5); // 2.5 m/s for 2.1 km.
+      }
+      expect(r.distanceM, closeTo(2100, 1));
+      expect(r.movingMs, 840000);
+      expect(r.splitsMs, hasLength(2));
+      expect(r.splitsMs[0], closeTo(400000, 1000));
+      expect(r.splitsMs[1], closeTo(400000, 1000));
+    });
+
+    test('ignores poor fixes, jumps and jitter', () {
+      final r = RouteRecorder(WorkoutType.walk);
+      r.add(p(0, 0), 5);
+      r.add(p(50, 10), 80);
+      r.add(p(900, 12), 5);
+      r.add(p(2, 14), 5);
+      expect(r.distanceM, 0);
+      r.add(p(10, 16), 5);
+      expect(r.distanceM, closeTo(10, .1));
+    });
+
+    test('standing still is not moving time', () {
+      final r = RouteRecorder(WorkoutType.walk);
+      r.add(p(0, 0), 5);
+      r.add(p(10, 8), 5);
+      r.add(p(11, 200), 5);
+      expect(r.moving, isFalse);
+      r.add(p(20, 308), 5);
+      expect(r.movingMs, lessThan(25000));
+    });
+
+    test('a pause leaves a gap', () {
+      final r = RouteRecorder(WorkoutType.walk);
+      r.add(p(0, 0), 5);
+      r.add(p(10, 8), 5);
+      r.breakSegment();
+      r.add(p(500, 600), 5);
+      r.add(p(510, 608), 5);
+      expect(r.distanceM, closeTo(20, .1));
+      expect(r.segments, hasLength(2));
+    });
+
+    test('small altitude noise is not climbing', () {
+      final r = RouteRecorder(WorkoutType.hike);
+      for (var i = 0; i < 100; i++) {
+        r.add(p(i * 5.0, i * 4, i.isEven ? 100 : 102), 5);
+      }
+      expect(r.ascentM, 0);
+      for (var i = 100; i < 200; i++) {
+        r.add(p(i * 5.0, i * 4, 100.0 + (i - 100)), 5);
+      }
+      expect(r.ascentM, closeTo(97, 6));
+    });
+  });
+
+  test('metrics and formatting', () {
+    const b = BodyMetrics(heightCm: 175, weightKg: 70);
+    expect(b.distanceM(10000), closeTo(7245, 1));
+    expect(b.stepKcal(10000), closeTo(253.6, .5));
+    expect(
+      const BodyMetrics(heightCm: 175, weightKg: 70, strideCm: 80).strideM,
+      .8,
+    );
+    const km = Units(imperial: false), mi = Units(imperial: true);
+    expect(km.paceText(300000, 1000), '5:00 /km');
+    expect(mi.paceText(300000, 1000), '8:03 /mi');
+    expect(km.paceText(1000, 5), '–');
+    expect(mi.toKg(mi.weight(70)), closeTo(70, 1e-9));
+    expect(fmtInt(1234567), '1,234,567');
+    expect(fmtCompact(1500), '1.5k');
+    expect(fmtStopwatch(3723000), '1:02:03');
+    expect(niceMax(8000), 8000);
+    expect(niceMax(8100), 10000);
+    expect(niceMax(0), 10);
+  });
+}

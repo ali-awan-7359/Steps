@@ -1,0 +1,120 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'app_state.dart';
+import 'data/database.dart';
+import 'services/reminders.dart';
+import 'services/step_source.dart';
+import 'services/workout_tracker.dart';
+import 'ui/screens/health.dart';
+import 'ui/screens/onboarding.dart';
+import 'ui/screens/reports.dart';
+import 'ui/screens/today.dart';
+import 'ui/screens/workouts.dart';
+import 'ui/screens/you.dart';
+import 'ui/theme.dart';
+import 'ui/widgets/common.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final reminders = Reminders();
+  await reminders.init();
+  final app = AppState(await AppDatabase.open(), StepSource(), reminders);
+  await app.load();
+  runApp(StepsApp(app: app, tracker: WorkoutTracker(app)));
+}
+
+class StepsApp extends StatelessWidget {
+  const StepsApp({super.key, required this.app, required this.tracker});
+
+  final AppState app;
+  final WorkoutTracker tracker;
+
+  @override
+  Widget build(BuildContext context) => AppScope(
+    state: app,
+    child: Builder(
+      builder: (context) {
+        final app = AppScope.of(context);
+        return MaterialApp(
+          title: 'Steps',
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(app.accent, Brightness.light),
+          darkTheme: buildTheme(
+            app.accent,
+            Brightness.dark,
+            black: app.pureBlack,
+          ),
+          themeMode: app.themeMode,
+          home: app.onboarded
+              ? HomeShell(tracker: tracker)
+              : const OnboardingScreen(),
+        );
+      },
+    ),
+  );
+}
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key, required this.tracker});
+
+  final WorkoutTracker tracker;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _tab = 0;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    final app = widget.tracker.app;
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(app.resume()));
+    unawaited(_begin(app));
+  }
+
+  Future<void> _begin(AppState app) async {
+    await app.resume();
+    if (await widget.tracker.recoverDraft() && mounted) {
+      toast(context, 'Your unfinished workout was saved.');
+    }
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: switch (_tab) {
+      0 => const TodayScreen(),
+      1 => const ReportsScreen(),
+      2 => WorkoutsScreen(tracker: widget.tracker),
+      3 => const HealthScreen(),
+      _ => YouScreen(tracker: widget.tracker),
+    },
+    bottomNavigationBar: NavigationBar(
+      selectedIndex: _tab,
+      onDestinationSelected: (i) => setState(() => _tab = i),
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.directions_walk),
+          label: 'Today',
+        ),
+        NavigationDestination(icon: Icon(Icons.bar_chart), label: 'Reports'),
+        NavigationDestination(icon: Icon(Icons.route), label: 'Workouts'),
+        NavigationDestination(
+          icon: Icon(Icons.favorite_outline),
+          label: 'Health',
+        ),
+        NavigationDestination(icon: Icon(Icons.person_outline), label: 'You'),
+      ],
+    ),
+  );
+}

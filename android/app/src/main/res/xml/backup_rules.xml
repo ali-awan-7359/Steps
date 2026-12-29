@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="database" path="step_sensor.db" />
+    <exclude domain="database" path="step_sensor.db-journal" />
+    <exclude domain="database" path="step_sensor.db-wal" />
+    <exclude domain="database" path="step_sensor.db-shm" />
+</full-backup-content>
