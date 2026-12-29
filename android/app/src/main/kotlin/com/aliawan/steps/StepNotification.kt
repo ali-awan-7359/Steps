@@ -39,10 +39,12 @@ class TodayStats(context: Context, val steps: Long, val activeMs: Long, val hour
 
 object StepNotification {
     fun build(context: Context, channel: String, s: TodayStats): Notification {
+        val water = WaterLog.today(context, System.currentTimeMillis())
+        val text = if (water > 0) "${s.status}  ·  ${StepService.format(water)} ml water" else s.status
         val small = RemoteViews(context.packageName, R.layout.notification_small).apply { common(s) }
         val big = RemoteViews(context.packageName, R.layout.notification_big).apply {
             common(s)
-            setTextViewText(R.id.status, s.status)
+            setTextViewText(R.id.status, text)
             setTextViewText(R.id.active, s.active)
             setImageViewBitmap(R.id.hours, StatArt.hours(480, 72, s.hours, s.accent))
         }
@@ -51,11 +53,12 @@ object StepNotification {
             .setColor(s.accent)
             // Used by watches, screen readers and launchers that skip custom views.
             .setContentTitle("${StepService.format(s.steps)} steps")
-            .setContentText(s.status)
+            .setContentText(text)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(small)
             .setCustomBigContentView(big)
             .setContentIntent(StepService.openApp(context))
+            .addAction(0, "+ ${WaterLog.cup(context)} ml water", StepService.addWater(context))
             .addAction(0, if (s.paused) "Resume" else "Pause", StepService.togglePause(context))
             .setOngoing(true)
             .setOnlyAlertOnce(true)

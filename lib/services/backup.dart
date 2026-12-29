@@ -6,7 +6,7 @@ import '../logic/history.dart';
 import '../logic/metrics.dart';
 
 const _format = 'steps-backup';
-const _version = 2;
+const _version = 3;
 
 Future<String> encodeBackup(AppDatabase db) async => jsonEncode({
   'format': _format,

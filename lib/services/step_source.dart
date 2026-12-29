@@ -42,12 +42,31 @@ class StepSource {
     ];
   }
 
+  /// Water added from the notification and not yet passed to [clearWater].
+  Future<List<WaterEntry>> pendingWater() async {
+    if (!Platform.isAndroid) return const [];
+    final rows = await _channel.invokeListMethod<List<Object?>>('pendingWater');
+    return [
+      for (final r in rows ?? const <List<Object?>>[])
+        WaterEntry(
+          at: DateTime.fromMillisecondsSinceEpoch((r[0]! as num).toInt()),
+          ml: (r[1]! as num).toInt(),
+        ),
+    ];
+  }
+
+  Future<void> clearWater(DateTime last) =>
+      _channel.invokeMethod('clearWater', last.millisecondsSinceEpoch);
+
   /// Gives the notification and widget what they need while the app is closed.
   Future<void> configure({
     required int goal,
     required BodyMetrics body,
     required bool imperial,
     required int accent,
+    required List<int> edits,
+    required int waterMl,
+    required int cupMl,
   }) async {
     if (!Platform.isAndroid) return;
     await _channel.invokeMethod('configure', {
@@ -56,6 +75,10 @@ class StepSource {
       'kcalPerStep': body.stepKcal(1000) / 1000,
       'imperial': imperial,
       'accent': accent,
+      'editDay': dayOf(DateTime.now()).millisecondsSinceEpoch,
+      'edits': edits.join(','),
+      'waterMl': waterMl,
+      'cupMl': cupMl,
     });
   }
 

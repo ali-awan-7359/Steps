@@ -13,6 +13,9 @@ class FakeSource implements StepSource {
   bool granted = true;
   final live = StreamController<void>.broadcast();
   int? goal;
+  List<int> edits = [];
+  int waterMl = 0;
+  List<WaterEntry> tapped = [];
 
   @override
   bool get canPause => true;
@@ -34,12 +37,25 @@ class FakeSource implements StepSource {
       if (!r.hour.isBefore(from)) r,
   ];
   @override
+  Future<List<WaterEntry>> pendingWater() async => [...tapped];
+  @override
+  Future<void> clearWater(DateTime last) async =>
+      tapped.removeWhere((w) => !w.at.isAfter(last));
+  @override
   Future<void> configure({
     required int goal,
     required BodyMetrics body,
     required bool imperial,
     required int accent,
-  }) async => this.goal = goal;
+    required List<int> edits,
+    required int waterMl,
+    required int cupMl,
+  }) async {
+    this.waterMl = waterMl;
+    this.goal = goal;
+    this.edits = edits;
+  }
+
   @override
   Future<bool> isPaused() async => false;
   @override

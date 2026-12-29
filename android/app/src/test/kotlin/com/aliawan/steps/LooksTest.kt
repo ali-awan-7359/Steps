@@ -66,7 +66,22 @@ class LooksTest {
         draw(n.contentView, "small-light", 340, 0xFFF4F4F8.toInt())
         val big = draw(n.bigContentView, "big-light", 340, 0xFFF4F4F8.toInt())
         assertEquals("Counting is paused", big.findViewById<TextView>(R.id.status).text)
-        assertEquals("Resume", n.actions.single().title)
+        assertEquals("Resume", n.actions.last().title)
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h915dp-night-xxhdpi")
+    fun waterFromTheNotification() {
+        val now = System.currentTimeMillis()
+        WaterLog.addCup(context, now)
+        WaterLog.addCup(context, now)
+        assertEquals(500L, WaterLog.today(context, now))
+        val n = StepNotification.build(context, "c", stats())
+        assertEquals("+ 250 ml water", n.actions.first().title)
+        val big = draw(n.bigContentView, "big-water", 340, 0xFF1E1F25.toInt())
+        assertEquals("Goal reached!  ·  500 ml water", big.findViewById<TextView>(R.id.status).text)
+        WaterLog.clear(context, now)
+        assertEquals(250L, WaterLog.today(context, now))
     }
 
     @Test

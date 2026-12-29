@@ -127,7 +127,12 @@ class StepStore private constructor(private val context: Context) :
             "SELECT hour, steps, active_ms FROM hourly WHERE hour >= ?", arrayOf(start.toString()),
         ).use { while (it.moveToNext()) add(it.getLong(0), it.getLong(1), it.getLong(2)) }
         for ((hour, b) in pending) if (hour >= start) add(hour, b.steps, b.activeMs)
-        return Today(hours.sum(), active, hours)
+        // The user's own corrections, saved by the app for this day only.
+        val prefs = prefs(context)
+        if (prefs.getLong("editDay", 0) == start) {
+            active += StepMath.applyEdits(hours, prefs.getString("edits", null)) * STEP_MS
+        }
+        return Today(hours.sum(), active.coerceAtLeast(0), hours)
     }
 
     /** Forgets all steps but keeps the counter position, so counting resumes from zero. */
@@ -141,6 +146,7 @@ class StepStore private constructor(private val context: Context) :
     companion object {
         const val DB_NAME = "step_sensor.db"
         private const val FLUSH_MS = 5_000L
+        private const val STEP_MS = 545L
 
         @Volatile
         private var instance: StepStore? = null

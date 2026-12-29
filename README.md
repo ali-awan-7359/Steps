@@ -38,7 +38,8 @@ with the real stops along the way and how many days it takes at your pace.
 |:---:|:---:|:---:|:---:|:---:|
 | <img src="docs/media/today.png" alt="Today screen" width="170"> | <img src="docs/media/reports.png" alt="Reports screen" width="170"> | <img src="docs/media/train.png" alt="Train screen" width="170"> | <img src="docs/media/wellbeing.png" alt="Wellbeing screen" width="170"> | <img src="docs/media/you.png" alt="You screen" width="170"> |
 
-And in the notification shade, your whole day at a glance:
+And in the notification shade, your whole day at a glance, with a button to add a
+glass of water without opening the app:
 
 <p align="center">
   <img src="docs/media/notification.png" alt="Notification with the goal ring, distance, calories, active time and steps by hour" width="480">
@@ -75,6 +76,7 @@ Days that already have more steps in the app are never lowered.
 - **A goal that fits you**, worked out from your height, weight and activity
 - **Step counting** from the phone's own low-power sensor, with distance,
   calories, active time and an hourly chart
+- **Fix any hour yourself**: forgot your phone? Edit the steps by date and time
 - **Race your usual day**: see whether you are ahead, and where today is heading
 - **Quests, levels and badges**: three small quests a day, XP and 24 badges
 - **Reports** by day, week, month and year, an activity calendar, records and
@@ -83,7 +85,7 @@ Days that already have more steps in the app are never lowered.
   kilometre and automatic pausing, or indoors without GPS
 - **Training plans**: First steps, Power walker and Couch to 5K, with a coach that
   tells you when to speed up and slow down
-- **Wellbeing**: water, sleep, mood, fasting, weight and BMI, heart rate and body
+- **Wellbeing**: water (also straight from the notification), sleep, mood, fasting, weight and BMI, heart rate and body
   measurements
 - **Six virtual journeys** in 3D
 - **Daily backup to your own Google Drive**, without giving the app access to your
@@ -97,7 +99,7 @@ Days that already have more steps in the app are never lowered.
 |---|---|---|
 | How steps are counted | Hardware step counter, read by a background service | Core Motion |
 | Steps from before installing | No | Up to the last 7 days |
-| Live notification, goal alert, home-screen widget | Yes | No |
+| Live notification with a water button, goal alert, home-screen widget | Yes | No |
 | Pause counting | Yes | No |
 | Coach without GPS | Yes | No, iOS suspends the app |
 | Samsung Health and others, through Health Connect | Yes | No |

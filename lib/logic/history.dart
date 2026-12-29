@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import '../data/models.dart';
 import 'dates.dart';
 
 /// In-memory step history with the statistics the screens are built from.
 class StepHistory {
   final Map<DateTime, HourStat> _hours = {};
+  final Map<DateTime, int> _edits = {};
   final Map<DateTime, DayStat> _days = {};
 
   /// Goals keyed by the day they took effect.
@@ -13,43 +16,72 @@ class StepHistory {
 
   int totalSteps = 0;
 
-  Iterable<HourStat> get hours => _hours.values;
   bool get isEmpty => _days.isEmpty;
 
   void clear() {
     _hours.clear();
+    _edits.clear();
     _days.clear();
     goals.clear();
     totalSteps = 0;
   }
 
   /// Merges readings, keeping the larger value for each hour. A sensor re-read
-  /// or a restored backup can therefore never lose steps. Returns what changed.
+  /// or a restored backup can therefore never lose steps. Returns what changed,
+  /// without the user's own edits.
   List<HourStat> merge(Iterable<HourStat> incoming) {
     final changed = <HourStat>[];
     for (final h in incoming) {
       final old = _hours[h.hour];
-      final steps = h.steps > (old?.steps ?? 0) ? h.steps : old?.steps ?? 0;
-      final active = h.activeMs > (old?.activeMs ?? 0)
-          ? h.activeMs
-          : old?.activeMs ?? 0;
+      final steps = math.max(h.steps, old?.steps ?? 0);
+      final active = math.max(h.activeMs, old?.activeMs ?? 0);
       if (steps == (old?.steps ?? 0) && active == (old?.activeMs ?? 0)) {
         continue;
       }
       final next = HourStat(h.hour, steps, active);
-      _hours[h.hour] = next;
+      _update(h.hour, () => _hours[h.hour] = next);
       changed.add(next);
-      final d = dayOf(h.hour);
-      final day = _days[d] ?? DayStat(d, 0, 0);
-      final delta = steps - (old?.steps ?? 0);
-      _days[d] = DayStat(
-        d,
-        day.steps + delta,
-        day.activeMs + active - (old?.activeMs ?? 0),
-      );
-      totalSteps += delta;
     }
     return changed;
+  }
+
+  /// Steps the user added to an hour, or took away when negative. They are kept
+  /// apart from the count, so the sensor can go on without undoing them.
+  void setEdit(DateTime hour, int by) =>
+      _update(hour, () => by == 0 ? _edits.remove(hour) : _edits[hour] = by);
+
+  int editAt(DateTime hour) => _edits[hour] ?? 0;
+  bool isEdited(DateTime hour) => _edits.containsKey(hour);
+
+  /// What was counted in an hour, before any edit.
+  int countedAt(DateTime hour) => _hours[hour]?.steps ?? 0;
+  int stepsAt(DateTime hour) => _at(hour).steps;
+
+  HourStat _at(DateTime hour) {
+    final h = _hours[hour] ?? HourStat(hour, 0, 0);
+    final by = _edits[hour];
+    if (by == null) return h;
+    return HourStat(
+      hour,
+      math.max(0, h.steps + by),
+      // An ordinary cadence, as the real time is unknown.
+      (h.activeMs + by * 545).clamp(0, 3600000),
+    );
+  }
+
+  /// Makes a change to one hour and carries it into the totals.
+  void _update(DateTime hour, void Function() change) {
+    final before = _at(hour);
+    change();
+    final after = _at(hour);
+    final d = dayOf(hour);
+    final day = _days[d] ?? DayStat(d, 0, 0);
+    _days[d] = DayStat(
+      d,
+      day.steps + after.steps - before.steps,
+      day.activeMs + after.activeMs - before.activeMs,
+    );
+    totalSteps += after.steps - before.steps;
   }
 
   DayStat day(DateTime d) => _days[dayOf(d)] ?? DayStat(dayOf(d), 0, 0);
@@ -58,8 +90,7 @@ class StepHistory {
       _days.isEmpty ? null : _days.keys.reduce((a, b) => a.isBefore(b) ? a : b);
 
   List<int> hoursOf(DateTime d) => [
-    for (var h = 0; h < 24; h++)
-      _hours[DateTime(d.year, d.month, d.day, h)]?.steps ?? 0,
+    for (var h = 0; h < 24; h++) stepsAt(DateTime(d.year, d.month, d.day, h)),
   ];
 
   /// Every day in [from, to), including days with no steps.

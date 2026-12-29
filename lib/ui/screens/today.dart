@@ -10,6 +10,7 @@ import '../../services/updater.dart';
 import '../theme.dart';
 import '../widgets/bar_chart.dart';
 import '../widgets/common.dart';
+import '../widgets/edit_steps.dart';
 import '../widgets/pace_chart.dart';
 import '../widgets/progress_ring.dart';
 import '../widgets/support.dart';
@@ -227,6 +228,12 @@ class TodayScreen extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+            ),
+            IconButton(
+              tooltip: 'Edit steps',
+              icon: const Icon(Icons.edit),
+              color: c.onSurfaceVariant,
+              onPressed: () => editSteps(context),
             ),
             if (app.source.canPause && app.access == StepAccess.granted)
               IconButton(

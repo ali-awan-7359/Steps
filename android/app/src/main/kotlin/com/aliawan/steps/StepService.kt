@@ -61,7 +61,13 @@ class StepService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_TOGGLE) store.paused = !store.paused
+        when (intent?.action) {
+            ACTION_TOGGLE -> store.paused = !store.paused
+            ACTION_WATER -> {
+                WaterLog.addCup(this, System.currentTimeMillis())
+                store.listener?.invoke()
+            }
+        }
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH else 0
         try {
             ServiceCompat.startForeground(this, ID_LIVE, StepNotification.build(this, CH_LIVE, TodayStats.load(this)), type)
@@ -125,6 +131,7 @@ class StepService : Service(), SensorEventListener {
     companion object {
         const val DEFAULT_GOAL = 8000
         private const val ACTION_TOGGLE = "com.aliawan.steps.TOGGLE_PAUSE"
+        private const val ACTION_WATER = "com.aliawan.steps.ADD_WATER"
         private const val CH_LIVE = "steps_live"
         private const val CH_GOAL = "steps_goal"
         private const val ID_LIVE = 7001
@@ -153,6 +160,11 @@ class StepService : Service(), SensorEventListener {
 
         fun togglePause(context: Context): PendingIntent = PendingIntent.getForegroundService(
             context, 1, Intent(context, StepService::class.java).setAction(ACTION_TOGGLE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        fun addWater(context: Context): PendingIntent = PendingIntent.getForegroundService(
+            context, 2, Intent(context, StepService::class.java).setAction(ACTION_WATER),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 

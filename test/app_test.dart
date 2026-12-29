@@ -21,6 +21,7 @@ import 'package:steps/ui/widgets/touch.dart';
 
 import 'package:steps/logic/journeys.dart';
 import 'package:steps/ui/screens/journeys.dart';
+import 'package:steps/ui/widgets/edit_steps.dart';
 import 'package:steps/ui/widgets/journey_scene.dart';
 import 'package:steps/ui/widgets/support.dart';
 
@@ -57,6 +58,86 @@ void main() {
     await app.sync();
     await app.load();
     expect(app.history.day(DateTime.now()).steps, 450);
+  });
+
+  test('an edited hour keeps counting and can be undone', () async {
+    final now = DateTime.now(), hour = hourOf(now);
+    source.rows.add(HourStat(hour, 400, 1000));
+    await app.resume();
+    await app.adjustSteps(hour, 600);
+    expect(app.history.day(now).steps, 1000);
+    expect(source.edits[hour.hour], 600);
+    source.rows[0] = HourStat(hour, 450, 1100);
+    await app.sync();
+    expect(app.history.stepsAt(hour), 1050);
+    await app.load();
+    expect(app.history.totalSteps, 1050);
+
+    // Emptying the hour does not swallow the steps that follow.
+    await app.adjustSteps(hour, -1050);
+    expect(app.history.totalSteps, 0);
+    source.rows[0] = HourStat(hour, 470, 1200);
+    await app.sync();
+    expect(app.history.totalSteps, 20);
+
+    final saved = await app.backup();
+    await app.undoEdit(hour);
+    expect(app.history.totalSteps, 470);
+    await app.restore(saved);
+    expect(app.history.totalSteps, 20);
+  });
+
+  testWidgets('steps are edited by date, time and number', (tester) async {
+    final hour = hourOf(DateTime.now());
+    app.history.merge([HourStat(hour, 437, 1000)]);
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: MaterialApp(
+          theme: buildTheme(0, Brightness.dark),
+          home: Scaffold(
+            body: Builder(
+              builder: (c) => TextButton(
+                onPressed: () => editSteps(c),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('437'), findsOneWidget);
+    expect(
+      find.textContaining('${hour.hour.toString().padLeft(2, '0')}:00 –'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('+500'));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(app.history.stepsAt(hour), 937);
+  });
+
+  test('water from the notification is stored once', () async {
+    final now = DateTime.now();
+    await app.resume();
+    source.tapped = [
+      WaterEntry(at: now, ml: 250),
+      WaterEntry(at: now.add(const Duration(milliseconds: 1)), ml: 250),
+    ];
+    final again = [...source.tapped];
+    await app.sync();
+    expect(app.waterOn(now), 500);
+    expect(source.waterMl, 500);
+    expect(source.tapped, isEmpty);
+    // As when the app is closed between storing and clearing.
+    source.tapped = again;
+    await app.load();
+    await app.sync();
+    expect(app.waterOn(now), 500);
   });
 
   test('a backup restores everything', () async {

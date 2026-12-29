@@ -39,4 +39,12 @@ class StepMathTest {
     @Test
     fun aClockSetBackDoesNotLoseSteps() =
         assertEquals(20, derive(100, t0 + hour, 120, t0).sumOf { it.steps })
+
+    @Test
+    fun editsChangeHoursButNeverBelowZero() {
+        val hours = longArrayOf(100, 50, 0)
+        assertEquals(250, StepMath.applyEdits(hours, "0,-80,300"))
+        assertEquals(listOf(100L, 0L, 300L), hours.toList())
+        assertEquals(0, StepMath.applyEdits(hours, null))
+    }
 }

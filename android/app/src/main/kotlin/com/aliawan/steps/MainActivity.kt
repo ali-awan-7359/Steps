@@ -70,6 +70,10 @@ class MainActivity : FlutterActivity() {
                     .putFloat("kcalPerStep", call.argument<Double>("kcalPerStep")!!.toFloat())
                     .putBoolean("imperial", call.argument<Boolean>("imperial")!!)
                     .putInt("accent", call.argument<Number>("accent")!!.toInt())
+                    .putLong("editDay", call.argument<Number>("editDay")!!.toLong())
+                    .putString("edits", call.argument<String>("edits"))
+                    .putInt("waterMl", call.argument<Int>("waterMl")!!)
+                    .putInt("cupMl", call.argument<Int>("cupMl")!!)
                     .apply()
                 StepService.start(this)
                 result.success(null)
@@ -80,7 +84,9 @@ class MainActivity : FlutterActivity() {
                 StepService.start(this)
                 result.success(null)
             }
-            "reset" -> { store.reset(); StepService.start(this); result.success(null) }
+            "pendingWater" -> result.success(WaterLog.pending(this))
+            "clearWater" -> { WaterLog.clear(this, (call.arguments as Number).toLong()); result.success(null) }
+            "reset" -> { WaterLog.clear(this, Long.MAX_VALUE); store.reset(); StepService.start(this); result.success(null) }
             "keepAwake" -> { keepAwake(call.arguments as Boolean); result.success(null) }
             "batteryUnrestricted" -> result.success(
                 getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),

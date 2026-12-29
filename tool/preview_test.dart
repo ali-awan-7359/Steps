@@ -223,6 +223,11 @@ void main() {
     final app = await demo();
     await open(tester, app, 892);
     await save(tester, 'phone-today');
+    await tester.tap(find.byTooltip('Edit steps'));
+    await tester.pumpAndSettle();
+    await save(tester, 'phone-edit');
+    Navigator.pop(tester.element(find.text('Save')));
+    await tester.pumpAndSettle();
     for (final tab in ['Reports', 'Train', 'Wellbeing', 'You']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -191,7 +192,13 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
     await db.setSetting(key, value);
-    if (const {'height_cm', 'stride_cm', 'imperial', 'accent'}.contains(key)) {
+    if (const {
+      'height_cm',
+      'stride_cm',
+      'imperial',
+      'accent',
+      'cup_ml',
+    }.contains(key)) {
       await _configure();
     }
     if (const {'water_reminders', 'walk_reminder'}.contains(key)) {
@@ -216,6 +223,7 @@ class AppState extends ChangeNotifier {
     _settings = await db.settings();
     history.goals.addAll(await db.goals());
     history.merge(await db.hours());
+    (await db.edits()).forEach(history.setEdit);
     water = await db.water();
     weights = await db.weights();
     workouts = await db.workouts();
@@ -274,7 +282,33 @@ class AppState extends ChangeNotifier {
     _syncing = null;
   });
 
+  /// Stores water added from the notification.
+  Future<void> _takeWater() async {
+    final taps = await source.pendingWater();
+    if (taps.isEmpty) return;
+    // Already stored if the app was closed before it could say so.
+    final known = {for (final w in water) w.at.millisecondsSinceEpoch};
+    final fresh = [
+      for (final t in taps)
+        if (!known.contains(t.at.millisecondsSinceEpoch)) t,
+    ];
+    for (final t in fresh) {
+      water.add(await db.addWater(t.at, t.ml));
+    }
+    await source.clearWater(taps.last.at);
+    notifyListeners();
+    await _configure();
+    await _reward();
+    final today = dayOf(DateTime.now());
+    for (final t in fresh) {
+      if (dayOf(t.at) == today) {
+        await _share(() => health.write(waterMl: t.ml));
+      }
+    }
+  }
+
   Future<void> _sync() async {
+    await _takeWater();
     final now = DateTime.now();
     final last = int.tryParse(_settings['last_sync'] ?? '');
     final from = last == null
@@ -292,11 +326,18 @@ class AppState extends ChangeNotifier {
 
   Future<void> _configure() async {
     if (access != StepAccess.granted) return;
+    final now = DateTime.now();
     await source.configure(
-      goal: history.goalOn(DateTime.now()),
+      goal: history.goalOn(now),
       body: body,
       imperial: units.imperial,
       accent: accentOf(accent).color.toARGB32(),
+      waterMl: waterOn(now),
+      cupMl: cupMl,
+      edits: [
+        for (var h = 0; h < 24; h++)
+          history.editAt(DateTime(now.year, now.month, now.day, h)),
+      ],
     );
   }
 
@@ -323,6 +364,23 @@ class AppState extends ChangeNotifier {
     await _configure();
   }
 
+  /// Changes the steps of one hour. What the phone counted is kept as well.
+  Future<void> adjustSteps(DateTime hour, int by) async {
+    // Never store more taken away than was counted: it would swallow new steps.
+    final edit = history.editAt(hour) + by;
+    await _putEdit(hour, math.max(edit, -history.countedAt(hour)));
+  }
+
+  Future<void> undoEdit(DateTime hour) => _putEdit(hour, 0);
+
+  Future<void> _putEdit(DateTime hour, int by) async {
+    history.setEdit(hour, by);
+    notifyListeners();
+    await db.putEdit(hour, by);
+    await _configure();
+    await _reward();
+  }
+
   int waterOn(DateTime day) =>
       water.where((w) => dayOf(w.at) == dayOf(day)).fold(0, (a, w) => a + w.ml);
 
@@ -337,6 +395,7 @@ class AppState extends ChangeNotifier {
   Future<void> addWater(int ml) async {
     water.add(await db.addWater(DateTime.now(), ml));
     notifyListeners();
+    await _configure();
     await _reward();
     await _share(() => health.write(waterMl: ml));
   }
@@ -345,6 +404,7 @@ class AppState extends ChangeNotifier {
     water.remove(w);
     notifyListeners();
     await db.deleteWater(w.id!);
+    await _configure();
   }
 
   Future<void> setWeight(DateTime day, double kg) async {
@@ -561,6 +621,7 @@ class AppState extends ChangeNotifier {
     await source.reset();
     await db.wipe();
     await load();
+    await _configure();
     await reminders.cancelAll();
   }
 

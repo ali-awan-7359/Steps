@@ -47,4 +47,13 @@ object StepMath {
         }
         return parts
     }
+
+    /** Adds one correction per hour, written as "0,-20,300", and returns the steps gained. */
+    fun applyEdits(hours: LongArray, edits: String?): Long {
+        val before = hours.sum()
+        edits?.split(',')?.forEachIndexed { i, by ->
+            if (i < hours.size) hours[i] = maxOf(0L, hours[i] + (by.toLongOrNull() ?: 0L))
+        }
+        return hours.sum() - before
+    }
 }

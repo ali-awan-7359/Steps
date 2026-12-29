@@ -271,14 +271,14 @@ List<HourStat> hoursToAdd(
   days.forEach((d, total) {
     final missing = total - history.day(d).steps;
     if (missing <= 0 || !d.isBefore(dayOf(now))) return;
-    final had = history.hoursOf(d);
     for (var i = 0; i < hours; i++) {
       final share = missing * (i + 1) ~/ hours - missing * i ~/ hours;
       if (share == 0) continue;
-      final steps = had[from + i] + share;
+      final hour = DateTime(d.year, d.month, d.day, from + i);
+      final steps = history.countedAt(hour) + share;
       out.add(
         HourStat(
-          DateTime(d.year, d.month, d.day, from + i),
+          hour,
           steps,
           // Active time is unknown, so assume an ordinary cadence.
           (steps * 545).clamp(0, 3600000),

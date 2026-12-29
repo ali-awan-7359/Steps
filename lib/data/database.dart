@@ -22,6 +22,7 @@ class AppDatabase {
     'settings': ['k', 'v'],
     'logs': ['id', 'kind', 'at', 'value', 'end_at'],
     'quests': ['day', 'quest', 'xp'],
+    'edits': ['hour', 'steps'],
   };
 
   static const _version2 = [
@@ -31,17 +32,21 @@ class AppDatabase {
         'xp INTEGER NOT NULL, PRIMARY KEY(day, quest))',
   ];
 
+  static const _version3 =
+      'CREATE TABLE edits(hour INTEGER PRIMARY KEY, steps INTEGER NOT NULL)';
+
   static Future<AppDatabase> open([String path = 'steps.db']) async =>
       AppDatabase._(
         await openDatabase(
           path,
-          version: 2,
+          version: 3,
           onUpgrade: (db, from, _) async {
             if (from < 2) {
               for (final sql in _version2) {
                 await db.execute(sql);
               }
             }
+            if (from < 3) await db.execute(_version3);
           },
           onCreate: (db, _) async {
             for (final sql in [
@@ -59,6 +64,7 @@ class AppDatabase {
                   'splits TEXT NOT NULL, route TEXT NOT NULL)',
               'CREATE TABLE settings(k TEXT PRIMARY KEY, v TEXT NOT NULL)',
               ..._version2,
+              _version3,
             ]) {
               await db.execute(sql);
             }
@@ -88,6 +94,24 @@ class AppDatabase {
     }
     await b.commit(noResult: true);
   }
+
+  /// Steps the user added to or took from an hour.
+  Future<Map<DateTime, int>> edits() async => {
+    for (final r in await _db.query('edits'))
+      hourOf(DateTime.fromMillisecondsSinceEpoch(r['hour']! as int)):
+          r['steps']! as int,
+  };
+
+  Future<void> putEdit(DateTime hour, int steps) => steps == 0
+      ? _db.delete(
+          'edits',
+          where: 'hour = ?',
+          whereArgs: [hour.millisecondsSinceEpoch],
+        )
+      : _db.insert('edits', {
+          'hour': hour.millisecondsSinceEpoch,
+          'steps': steps,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
 
   Future<Map<DateTime, int>> goals() async => {
     for (final r in await _db.query('goals'))
