@@ -653,7 +653,7 @@ class WaterGlass extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: '${(fraction * 100).round()}% of your water goal',
     child: TweenAnimationBuilder(
-      tween: Tween<double>(begin: 0, end: fraction.clamp(0, 1)),
+      tween: Tween<double>(end: fraction.clamp(0.0, 1.0)),
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 900),

@@ -77,15 +77,24 @@ class JourneyMap {
     final range = math.max(1.0, number('top') - low);
     // True to scale in high mountains; gentler land is raised to be seen.
     final tall = (range / span * 2 * 1.7).clamp(.10, .36);
-    final z = Float32List(grid.width * grid.height);
-    for (var i = 0; i < z.length; i++) {
-      final m = bytes.getUint8(i * 4) * 256 + bytes.getUint8(i * 4 + 1);
-      z[i] = (m - low) / range * tall;
+    // Half as fine for lists, where all maps are drawn at once.
+    final step = small ? 2 : 1;
+    final cols = (grid.width - 1) ~/ step, rows = (grid.height - 1) ~/ step;
+    final z = Float32List((cols + 1) * (rows + 1));
+    for (var j = 0, k = 0; j <= rows; j++) {
+      for (var i = 0; i <= cols; i++, k++) {
+        final at =
+            ((j * (grid.height - 1) / rows).round() * grid.width +
+                (i * (grid.width - 1) / cols).round()) *
+            4;
+        final m = bytes.getUint8(at) * 256 + bytes.getUint8(at + 1);
+        z[k] = (m - low) / range * tall;
+      }
     }
     final map = JourneyMap._(
       photo,
-      cols: grid.width - 1,
-      rows: grid.height - 1,
+      cols: cols,
+      rows: rows,
       wide: wide,
       high: high,
       z: z,

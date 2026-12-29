@@ -55,7 +55,15 @@ class Look extends ThemeExtension<Look> {
   Look lerp(Look? other, double t) => t < 0.5 ? this : other ?? this;
 }
 
-ThemeData buildTheme(int index, Brightness brightness, {bool black = false}) {
+final _themes = <(int, Brightness, bool), ThemeData>{};
+
+/// The app's theme, built once for each look. Two themes never count as equal,
+/// so with a new one at every step the app would fade from one to the other,
+/// rebuilding everything on every frame in the middle of a scroll.
+ThemeData buildTheme(int index, Brightness brightness, {bool black = false}) =>
+    _themes[(index, brightness, black)] ??= _build(index, brightness, black);
+
+ThemeData _build(int index, Brightness brightness, bool black) {
   final accent = accentOf(index);
   final dark = brightness == Brightness.dark;
   final base = ColorScheme.fromSeed(

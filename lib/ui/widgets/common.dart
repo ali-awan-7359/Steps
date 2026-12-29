@@ -331,40 +331,43 @@ class StatRow extends StatelessWidget {
   );
 }
 
-/// A padded scrolling page with even gaps between its children. They slide in
-/// when the page opens, never while it scrolls.
-class PageList extends StatefulWidget {
+/// A padded scrolling page with even gaps between its children.
+///
+/// All of them are laid out at once. A lazy list only guesses its length until
+/// it has seen every card, and each new guess makes a fast scroll stutter.
+class PageList extends StatelessWidget {
   const PageList({super.key, required this.children});
 
   final List<Widget> children;
 
   @override
-  State<PageList> createState() => _PageListState();
-}
-
-class _PageListState extends State<PageList> {
-  bool _opening = true;
-
-  @override
-  void initState() {
-    super.initState();
-    // Cards made from the second frame on were scrolled to.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _opening = false);
-  }
-
-  @override
-  Widget build(BuildContext context) => ListView.separated(
+  Widget build(BuildContext context) => SingleChildScrollView(
+    // Pulling down to refresh works on short pages too.
+    physics: const AlwaysScrollableScrollPhysics(),
     padding: EdgeInsets.fromLTRB(
       16,
       8,
       16,
       24 + MediaQuery.paddingOf(context).bottom,
     ),
-    itemCount: widget.children.length,
-    separatorBuilder: (_, _) => const SizedBox(height: 12),
-    itemBuilder: (_, i) =>
-        Entrance(order: i, play: _opening, child: widget.children[i]),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [for (final child in children) RepaintBoundary(child: child)],
+    ),
   );
+}
+
+/// Pages stop firmly at their ends instead of stretching.
+class FirmScroll extends MaterialScrollBehavior {
+  const FirmScroll();
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => child;
 }
 
 class Note extends StatelessWidget {

@@ -17,7 +17,11 @@ class BarChart extends StatefulWidget {
     this.goal,
     this.highlight,
     this.height = 180,
+    this.grow = false,
   });
+
+  /// Lets the bars grow in, as when the user picks another period.
+  final bool grow;
 
   final List<int> values;
 
@@ -86,6 +90,7 @@ class _BarChartState extends State<BarChart> {
               onHorizontalDragUpdate: (d) =>
                   _touch(d.localPosition.dx, c.maxWidth),
               child: Rise(
+                play: widget.grow,
                 builder: (rise) => CustomPaint(
                   size: Size(c.maxWidth, widget.height),
                   painter: _BarPainter(
@@ -109,13 +114,15 @@ class _BarChartState extends State<BarChart> {
 
 /// Animates from 0 to 1 once, unless the phone asks for less motion.
 class Rise extends StatelessWidget {
-  const Rise({super.key, required this.builder});
+  const Rise({super.key, this.play = true, required this.builder});
+
+  final bool play;
 
   final Widget Function(double) builder;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder(
-    tween: Tween<double>(begin: 0, end: 1),
+    tween: Tween<double>(begin: play ? 0 : 1, end: 1),
     duration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 700),

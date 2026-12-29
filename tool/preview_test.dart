@@ -312,7 +312,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1200));
     await save(tester, 'win-4');
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView), const Offset(0, -420));
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -420),
+    );
     await tester.pumpAndSettle();
     await save(tester, 'win-5');
   });

@@ -16,6 +16,29 @@ class StepHistory {
 
   int totalSteps = 0;
 
+  final _memo = <String, Object?>{};
+  (DateTime, int)? _memoFor;
+
+  /// Remembers [compute]'s answer until a day before [today] or a goal changes.
+  /// Years of days take too long to go through at every new step, so [compute]
+  /// may only look at days before [today].
+  T ofPast<T>(String key, DateTime today, T Function() compute) {
+    final now = (
+      today,
+      Object.hashAll([
+        for (final MapEntry(key: day, value: goal) in goals.entries) ...[
+          day,
+          goal,
+        ],
+      ]),
+    );
+    if (_memoFor != now) {
+      _memo.clear();
+      _memoFor = now;
+    }
+    return _memo.putIfAbsent(key, compute) as T;
+  }
+
   bool get isEmpty => _days.isEmpty;
 
   void clear() {
@@ -23,6 +46,7 @@ class StepHistory {
     _edits.clear();
     _days.clear();
     goals.clear();
+    _memo.clear();
     totalSteps = 0;
   }
 
@@ -75,6 +99,7 @@ class StepHistory {
     change();
     final after = _at(hour);
     final d = dayOf(hour);
+    if (d != _memoFor?.$1) _memo.clear();
     final day = _days[d] ?? DayStat(d, 0, 0);
     _days[d] = DayStat(
       d,
@@ -111,32 +136,36 @@ class StepHistory {
 
   bool metGoal(DateTime d) => day(d).steps >= goalOn(d);
 
-  /// Consecutive goal days ending today. Today only adds to the streak: it does
-  /// not break it while there is still time left to walk.
-  int currentStreak(DateTime now) {
-    var d = dayOf(now);
-    var n = 0;
-    if (metGoal(d)) n++;
-    d = addDays(d, -1);
-    while (metGoal(d)) {
-      n++;
-      d = addDays(d, -1);
-    }
-    return n;
-  }
-
-  int longestStreak(DateTime now) {
+  /// The longest run of goal days before [today], and the one that is still
+  /// running up to yesterday.
+  (int longest, int running) _runs(DateTime today) => ofPast('runs', today, () {
     final first = firstDay;
-    if (first == null) return 0;
     var best = 0, run = 0;
-    for (final d in range(first, addDays(now, 1))) {
-      run = metGoal(d.day) ? run + 1 : 0;
+    if (first == null) return (0, 0);
+    for (final d in range(first, today)) {
+      run = d.steps >= goalOn(d.day) ? run + 1 : 0;
       if (run > best) best = run;
     }
-    return best;
-  }
+    return (best, run);
+  });
 
-  int get goalDays => _days.keys.where(metGoal).length;
+  /// Consecutive goal days ending today. Today only adds to the streak: it does
+  /// not break it while there is still time left to walk.
+  int currentStreak(DateTime now) =>
+      _runs(dayOf(now)).$2 + (metGoal(now) ? 1 : 0);
+
+  int longestStreak(DateTime now) =>
+      math.max(_runs(dayOf(now)).$1, currentStreak(now));
+
+  int get goalDays {
+    final today = dayOf(DateTime.now());
+    final before = ofPast(
+      'goalDays',
+      today,
+      () => _days.keys.where((d) => d != today && metGoal(d)).length,
+    );
+    return before + (_days.containsKey(today) && metGoal(today) ? 1 : 0);
+  }
 
   DayStat? get bestDay => _days.isEmpty
       ? null

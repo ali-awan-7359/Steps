@@ -331,9 +331,14 @@ class AppState extends ChangeNotifier {
     await resume();
   }
 
+  /// A page is moving. New steps wait until it rests, as redrawing the page
+  /// takes longer than one frame of a smooth scroll.
+  bool scrolling = false;
+
   void _onChange() {
     _throttle ??= Timer(const Duration(seconds: 1), () {
       _throttle = null;
+      if (scrolling) return _onChange();
       unawaited(sync());
     });
   }

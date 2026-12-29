@@ -32,7 +32,7 @@ class ProgressRing extends StatelessWidget {
     return SizedBox.square(
       dimension: size,
       child: TweenAnimationBuilder(
-        tween: Tween<double>(begin: 0, end: math.max(0, fraction)),
+        tween: Tween<double>(end: math.max(0, fraction)),
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 900),

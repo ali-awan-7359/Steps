@@ -49,6 +49,9 @@ class _StepDialState extends State<StepDial> with TickerProviderStateMixin {
   late Animation<double> _reach = _to(0);
   int _gain = 0;
 
+  /// It sweeps up once, when the app starts, not at every visit to the page.
+  static bool _swept = false;
+
   double get _fraction => math.max(0, widget.steps / widget.goal);
 
   Animation<double> _to(double from) => Tween(
@@ -60,9 +63,10 @@ class _StepDialState extends State<StepDial> with TickerProviderStateMixin {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_fill.value > 0) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (_swept || MediaQuery.disableAnimationsOf(context)) {
       _fill.value = 1;
     } else {
+      _swept = true;
       _fill.forward();
     }
   }

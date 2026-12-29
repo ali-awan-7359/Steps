@@ -56,6 +56,7 @@ class StepsApp extends StatelessWidget {
         return MaterialApp(
           title: 'Steps',
           debugShowCheckedModeBanner: false,
+          scrollBehavior: const FirmScroll(),
           theme: buildTheme(app.accent, Brightness.light),
           darkTheme: buildTheme(
             app.accent,
@@ -94,6 +95,12 @@ class _HomeShellState extends State<HomeShell> {
     unawaited(_begin(app));
   }
 
+  void _open(int tab) => setState(() {
+    _tab = tab;
+    // The page that was left may not have said that it stopped.
+    widget.tracker.app.scrolling = false;
+  });
+
   Future<void> _begin(AppState app) async {
     unawaited(widget.updater.check());
     await app.resume();
@@ -118,20 +125,24 @@ class _HomeShellState extends State<HomeShell> {
     child: Scaffold(
       // Pages scroll on under the floating bar.
       extendBody: true,
-      body: switch (_tab) {
-        0 => TodayScreen(
-          updater: widget.updater,
-          onTrain: () => setState(() => _tab = 2),
-        ),
-        1 => const ReportsScreen(),
-        2 => WorkoutsScreen(tracker: widget.tracker),
-        3 => const WellbeingScreen(),
-        _ => YouScreen(tracker: widget.tracker, updater: widget.updater),
-      },
+      body: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n is ScrollStartNotification) widget.tracker.app.scrolling = true;
+          if (n is ScrollEndNotification) widget.tracker.app.scrolling = false;
+          return false;
+        },
+        child: switch (_tab) {
+          0 => TodayScreen(updater: widget.updater, onTrain: () => _open(2)),
+          1 => const ReportsScreen(),
+          2 => WorkoutsScreen(tracker: widget.tracker),
+          3 => const WellbeingScreen(),
+          _ => YouScreen(tracker: widget.tracker, updater: widget.updater),
+        },
+      ),
       bottomNavigationBar: GlideBar(
         index: _tab,
         onTap: (i) {
-          if (i != _tab) return setState(() => _tab = i);
+          if (i != _tab) return _open(i);
           // Tapping the open tab again returns to its top.
           final list = PrimaryScrollController.maybeOf(context);
           if (list != null && list.hasClients) {

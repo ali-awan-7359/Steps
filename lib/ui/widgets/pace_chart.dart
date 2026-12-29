@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../logic/coach.dart';
 import '../../logic/metrics.dart';
 import '../theme.dart';
-import 'bar_chart.dart';
 
 /// Today's running total against a usual day.
 class PaceChart extends StatefulWidget {
@@ -75,17 +74,14 @@ class _PaceChartState extends State<PaceChart> {
                 behavior: HitTestBehavior.opaque,
                 onTapDown: (d) => touch(d.localPosition.dx),
                 onHorizontalDragUpdate: (d) => touch(d.localPosition.dx),
-                child: Rise(
-                  builder: (v) => CustomPaint(
-                    size: Size(box.maxWidth, 110),
-                    painter: _PacePainter(
-                      r,
-                      v,
-                      h,
-                      Look.of(context).accent,
-                      c.onSurfaceVariant,
-                      c.outlineVariant,
-                    ),
+                child: CustomPaint(
+                  size: Size(box.maxWidth, 110),
+                  painter: _PacePainter(
+                    r,
+                    h,
+                    Look.of(context).accent,
+                    c.onSurfaceVariant,
+                    c.outlineVariant,
                   ),
                 ),
               );
@@ -95,7 +91,12 @@ class _PaceChartState extends State<PaceChart> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (final l in ['00:00', '06:00', '12:00', '18:00', '24:00'])
-                Text(l, style: muted?.copyWith(fontSize: 11)),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l, style: muted?.copyWith(fontSize: 11)),
+                  ),
+                ),
             ],
           ),
         ],
@@ -105,17 +106,9 @@ class _PaceChartState extends State<PaceChart> {
 }
 
 class _PacePainter extends CustomPainter {
-  _PacePainter(
-    this.r,
-    this.rise,
-    this.hour,
-    this.accent,
-    this.muted,
-    this.grid,
-  );
+  _PacePainter(this.r, this.hour, this.accent, this.muted, this.grid);
 
   final PaceReport r;
-  final double rise;
   final int? hour;
   final Accent accent;
   final Color muted, grid;
@@ -126,7 +119,7 @@ class _PacePainter extends CustomPainter {
     final top = [r.usual.last, r.today.last, 1].reduce((a, b) => a > b ? a : b);
     Offset at(int hoursDone, int steps) => Offset(
       box.width * hoursDone / 24,
-      box.bottom - box.height * steps / top * rise,
+      box.bottom - box.height * steps / top,
     );
     Path line(List<int> v) {
       final p = Path()..moveTo(0, box.bottom);

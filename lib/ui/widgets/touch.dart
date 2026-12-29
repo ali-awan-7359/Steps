@@ -7,7 +7,8 @@ import '../theme.dart';
 import 'common.dart';
 
 /// Sinks a little while pressed. It only watches the touch, so the button or
-/// card inside keeps working as usual.
+/// card inside keeps working as usual. A touch that turns into a scroll does
+/// not move it.
 class Bouncy extends StatefulWidget {
   const Bouncy({super.key, required this.child, this.scale = .96});
 
@@ -20,97 +21,42 @@ class Bouncy extends StatefulWidget {
 
 class _BouncyState extends State<Bouncy> {
   bool _down = false;
+  Offset _from = Offset.zero;
+  Timer? _wait;
 
   void _set(bool v) {
+    _wait?.cancel();
     if (_down != v) setState(() => _down = v);
   }
 
   @override
+  void dispose() {
+    _wait?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Listener(
-    onPointerDown: (_) => _set(true),
+    onPointerDown: (e) {
+      _from = e.position;
+      _wait?.cancel();
+      // By then a scroll has begun to move.
+      _wait = Timer(const Duration(milliseconds: 70), () => _set(true));
+    },
+    onPointerMove: (e) {
+      if ((e.position - _from).distance > 6) _set(false);
+    },
     onPointerUp: (_) => _set(false),
     onPointerCancel: (_) => _set(false),
     child: AnimatedScale(
       scale: _down && !MediaQuery.disableAnimationsOf(context)
           ? widget.scale
           : 1,
-      duration: Duration(milliseconds: _down ? 90 : 320),
-      curve: _down ? Curves.easeOut : Curves.elasticOut,
+      duration: Duration(milliseconds: _down ? 90 : 220),
+      curve: Curves.easeOut,
       child: widget.child,
     ),
   );
-}
-
-/// Slides and fades in once; later [order]s start a little later. In a list it
-/// is kept when scrolled away, so nothing inside starts over on its return.
-class Entrance extends StatefulWidget {
-  const Entrance({
-    super.key,
-    this.order = 0,
-    this.play = true,
-    required this.child,
-  });
-
-  final int order;
-
-  /// Whether to move at all; only looked at when first shown.
-  final bool play;
-  final Widget child;
-
-  @override
-  State<Entrance> createState() => _EntranceState();
-}
-
-class _EntranceState extends State<Entrance>
-    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  late final _run = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 420),
-  );
-  late final _curve = CurvedAnimation(parent: _run, curve: Curves.easeOutCubic);
-  Timer? _wait;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!widget.play) {
-      _run.value = 1;
-      return;
-    }
-    _wait = Timer(
-      Duration(milliseconds: 45 * widget.order.clamp(0, 8)),
-      _run.forward,
-    );
-  }
-
-  @override
-  void dispose() {
-    _wait?.cancel();
-    _curve.dispose();
-    _run.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    return MediaQuery.disableAnimationsOf(context)
-        ? widget.child
-        : FadeTransition(
-            opacity: _curve,
-            child: AnimatedBuilder(
-              animation: _curve,
-              builder: (_, child) => Transform.translate(
-                offset: Offset(0, 28 * (1 - _curve.value)),
-                child: child,
-              ),
-              child: widget.child,
-            ),
-          );
-  }
 }
 
 /// Has to be held until it fills up, so it cannot be pressed by accident. With a

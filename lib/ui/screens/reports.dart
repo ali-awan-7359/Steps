@@ -28,6 +28,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// How many periods back from the current one.
   int _back = 0;
 
+  /// The user turned to another period, so the chart may move.
+  bool _turned = false;
+
   (DateTime, DateTime) _range(DateTime now) {
     switch (_period) {
       case Period.day:
@@ -72,7 +75,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     void Function()? turn(bool can, int by) => can
         ? () {
             HapticFeedback.selectionClick();
-            setState(() => _back += by);
+            setState(() {
+              _back += by;
+              _turned = true;
+            });
           }
         : null;
     final earlier = turn(h.firstDay != null && from.isAfter(h.firstDay!), 1);
@@ -92,6 +98,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             value: _period,
             onChanged: (v) => setState(() {
               _period = v;
+              _turned = true;
               _back = 0;
             }),
           ),
@@ -298,6 +305,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           axisLabel: label,
           describe: (i) => '${name(i)}   ${fmtInt(values[i])} steps',
           highlight: highlight,
+          grow: _turned,
           goal: goal,
           summary:
               'Steps. ${[for (var i = 0; i < values.length; i++)

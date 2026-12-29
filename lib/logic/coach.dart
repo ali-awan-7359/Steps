@@ -16,7 +16,10 @@ int? suggestGoal(StepHistory h, DateTime now) {
 }
 
 /// Short observations about the user's own data, most useful first.
-List<String> insights(StepHistory h, DateTime now) {
+List<String> insights(StepHistory h, DateTime now) =>
+    h.ofPast('insights', dayOf(now), () => _insights(h, now));
+
+List<String> _insights(StepHistory h, DateTime now) {
   final out = <String>[];
   final today = dayOf(now);
 
@@ -106,23 +109,28 @@ class PaceReport {
 
 PaceReport? paceReport(StepHistory h, DateTime now) {
   final today = dayOf(now);
-  final past = [
-    for (final d in h.range(addDays(today, -28), today))
-      if (d.steps > 0) d.day,
-  ];
-  if (past.length < 3) return null;
-  final sums = List.filled(24, 0);
-  for (final d in past) {
-    final hours = h.hoursOf(d);
-    for (var i = 0; i < 24; i++) {
-      sums[i] += hours[i];
+  // Average steps in each hour, or null after too few days.
+  final average = h.ofPast<List<double>?>('usual', today, () {
+    final past = [
+      for (final d in h.range(addDays(today, -28), today))
+        if (d.steps > 0) d.day,
+    ];
+    if (past.length < 3) return null;
+    final sums = List.filled(24, 0);
+    for (final d in past) {
+      final hours = h.hoursOf(d);
+      for (var i = 0; i < 24; i++) {
+        sums[i] += hours[i];
+      }
     }
-  }
+    return [for (final n in sums) n / past.length];
+  });
+  if (average == null) return null;
   final usual = <int>[], mine = <int>[];
   var a = 0.0, b = 0;
   final hours = h.hoursOf(now);
   for (var i = 0; i < 24; i++) {
-    a += sums[i] / past.length;
+    a += average[i];
     usual.add(a.round());
     b += hours[i];
     if (i <= now.hour) mine.add(b);

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-/// A number whose digits roll to their new value, like an odometer.
+/// A number whose digits roll to a new value, like an odometer. It starts out
+/// still.
 class RollingNumber extends StatelessWidget {
   const RollingNumber(this.text, {super.key, required this.style});
 
@@ -75,7 +76,7 @@ class _DigitState extends State<_Digit> {
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder(
-    tween: Tween<double>(begin: 0, end: _turn.toDouble()),
+    tween: Tween<double>(end: _turn.toDouble()),
     duration: Duration(milliseconds: widget.still ? 0 : 900),
     curve: Curves.easeOutCubic,
     builder: (_, v, _) {
