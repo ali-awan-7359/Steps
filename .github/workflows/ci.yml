@@ -66,7 +66,8 @@ jobs:
   ios:
     needs: check
     if: needs.check.outputs.passed == 'no'
-    runs-on: macos-latest
+    # Apple-silicon Macs (macos-latest) are often all taken; Intel ones are not.
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
