@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
@@ -11,7 +12,9 @@ import '../widgets/bar_chart.dart';
 import '../widgets/common.dart';
 import '../widgets/pace_chart.dart';
 import '../widgets/progress_ring.dart';
+import '../widgets/touch.dart';
 import '../widgets/update_card.dart';
+import 'journeys.dart';
 import 'share_card.dart';
 
 class TodayScreen extends StatelessWidget {
@@ -127,7 +130,7 @@ class TodayScreen extends StatelessWidget {
                   spacing: 12,
                   children: [
                     Text('${session.name}  ·  ${session.totalSec ~/ 60} min'),
-                    GradientBar(
+                    ProgressBar(
                       app.planDone / app.plan!.sessions.length,
                       color: Hue.mood,
                     ),
@@ -173,13 +176,15 @@ class TodayScreen extends StatelessWidget {
             if (app.journey case final j?)
               Panel(
                 title: j.name,
+                onTap: () => openJourney(context, j),
+                trailing: const Icon(Icons.chevron_right),
                 icon: Icons.explore,
                 color: Hue.distance,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 10,
                   children: [
-                    GradientBar(app.journeyKm / j.km, color: Hue.distance),
+                    ProgressBar(app.journeyKm / j.km, color: Hue.distance),
                     Text(
                       app.journeyKm >= j.km
                           ? 'Journey complete!'
@@ -201,40 +206,7 @@ class TodayScreen extends StatelessWidget {
     return Column(
       children: [
         const SizedBox(height: 8),
-        Semantics(
-          label: '${fmtInt(steps)} of ${fmtInt(goal)} steps',
-          excludeSemantics: true,
-          child: ProgressRing(
-            fraction: steps / goal,
-            glow: true,
-            size: 272,
-            stroke: 26,
-            child: Column(
-              children: [
-                Icon(Icons.directions_walk, color: c.primary, size: 30),
-                TweenAnimationBuilder(
-                  tween: IntTween(begin: 0, end: steps),
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 900),
-                  curve: Curves.easeOutCubic,
-                  builder: (_, v, _) => Text(
-                    fmtInt(v),
-                    style: const TextStyle(
-                      fontSize: 60,
-                      height: 1.05,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Text(
-                  'of ${fmtInt(goal)} steps',
-                  style: TextStyle(fontSize: 17, color: c.onSurfaceVariant),
-                ),
-              ],
-            ),
-          ),
-        ),
+        _HeroRing(steps: steps, goal: goal),
         const SizedBox(height: 14),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -457,5 +429,111 @@ class _AccessNotice extends StatelessWidget {
       ),
       _ => const SizedBox.shrink(),
     };
+  }
+}
+
+/// The big ring. Each tap turns it to the next measure of the day.
+class _HeroRing extends StatefulWidget {
+  const _HeroRing({required this.steps, required this.goal});
+
+  final int steps;
+  final int goal;
+
+  @override
+  State<_HeroRing> createState() => _HeroRingState();
+}
+
+class _HeroRingState extends State<_HeroRing> {
+  int _face = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final c = Theme.of(context).colorScheme;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final units = app.units;
+    final (steps, goal) = (widget.steps, widget.goal);
+    String km(int s) =>
+        units.distance(app.body.distanceM(s)).toStringAsFixed(2);
+    final (icon, number, below) = [
+      (Icons.directions_walk, null, 'of ${fmtInt(goal)} steps'),
+      (Icons.place, km(steps), 'of ${km(goal)} ${units.distanceUnit}'),
+      (
+        Icons.local_fire_department,
+        '${app.body.stepKcal(steps).round()}',
+        'of ${app.body.stepKcal(goal).round()} kcal',
+      ),
+      (Icons.percent, '${steps * 100 ~/ goal}', 'percent of your goal'),
+    ][_face];
+    const big = TextStyle(
+      fontSize: 60,
+      height: 1.05,
+      fontWeight: FontWeight.w800,
+    );
+    return Semantics(
+      button: true,
+      label: '${fmtInt(steps)} of ${fmtInt(goal)} steps',
+      hint: 'Shows distance, calories and percent',
+      value: _face == 0 ? null : '$number $below',
+      excludeSemantics: true,
+      onTap: _next,
+      child: Bouncy(
+        child: GestureDetector(
+          onTap: _next,
+          child: ProgressRing(
+            fraction: steps / goal,
+            size: 272,
+            stroke: 26,
+            child: AnimatedSwitcher(
+              duration: Duration(milliseconds: still ? 0 : 380),
+              switchInCurve: Curves.easeOutBack,
+              transitionBuilder: (child, a) => ScaleTransition(
+                scale: a,
+                child: FadeTransition(opacity: a, child: child),
+              ),
+              child: Column(
+                key: ValueKey(_face),
+                children: [
+                  Icon(icon, color: c.primary, size: 30),
+                  if (number != null)
+                    Text(number, style: big)
+                  else
+                    TweenAnimationBuilder(
+                      tween: IntTween(begin: 0, end: steps),
+                      duration: Duration(milliseconds: still ? 0 : 900),
+                      curve: Curves.easeOutCubic,
+                      builder: (_, v, _) => Text(fmtInt(v), style: big),
+                    ),
+                  Text(
+                    below,
+                    style: TextStyle(fontSize: 17, color: c.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    spacing: 5,
+                    children: [
+                      for (var i = 0; i < 4; i++)
+                        Container(
+                          width: i == _face ? 14 : 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: i == _face ? c.primary : c.outlineVariant,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _next() {
+    HapticFeedback.lightImpact();
+    setState(() => _face = (_face + 1) % 4);
   }
 }

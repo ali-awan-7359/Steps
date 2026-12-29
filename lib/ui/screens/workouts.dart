@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
@@ -12,6 +13,7 @@ import '../../services/workout_tracker.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/route_map.dart';
+import '../widgets/touch.dart';
 
 IconData workoutIcon(WorkoutType t) => switch (t) {
   WorkoutType.walk => Icons.directions_walk,
@@ -53,6 +55,11 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
     final indoor = _indoor && _type.onFoot;
     final problem = indoor ? null : await WorkoutTracker.prepareGps();
     if (problem == null) {
+      if (!mounted) return;
+      if (!await countdown(context)) {
+        if (mounted) setState(() => _starting = false);
+        return;
+      }
       await widget.tracker.start(
         _type,
         noGps: indoor,
@@ -77,7 +84,7 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
               Panel(
                 title: '${widget.tracker.type.label} in progress',
                 icon: workoutIcon(widget.tracker.type),
-                child: GradientButton(
+                child: MainButton(
                   onPressed: _open,
                   label:
                       'Return to workout  ·  '
@@ -105,7 +112,7 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
                     else
                       IconBubble(
                         workoutIcon(w.type),
-                        Look.of(context).accent.from,
+                        Look.of(context).accent.color,
                         size: 56,
                       ),
                     Expanded(
@@ -143,38 +150,39 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
     return Semantics(
       selected: on,
       button: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => setState(() => _type = t),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: LinearGradient(
-              colors: on
-                  ? [accent.from, accent.to]
-                  : [c.surfaceContainerHighest, c.surfaceContainerHighest],
+      child: Bouncy(
+        scale: .9,
+        child: GestureDetector(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => _type = t);
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              color: on ? accent.color : c.surfaceContainerHighest,
             ),
-          ),
-          child: Column(
-            spacing: 4,
-            children: [
-              Icon(
-                workoutIcon(t),
-                size: 28,
-                color: on ? onAccent : c.onSurfaceVariant,
-              ),
-              FittedBox(
-                child: Text(
-                  t.label,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: on ? onAccent : c.onSurface,
+            child: Column(
+              spacing: 4,
+              children: [
+                Icon(
+                  workoutIcon(t),
+                  size: 28,
+                  color: on ? onAccent : c.onSurfaceVariant,
+                ),
+                FittedBox(
+                  child: Text(
+                    t.label,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: on ? onAccent : c.onSurface,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -208,7 +216,7 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
           children: [
-            GradientBar(app.planDone / plan.sessions.length, color: Hue.mood),
+            ProgressBar(app.planDone / plan.sessions.length, color: Hue.mood),
             Text(
               next == null
                   ? 'You finished the whole plan. Brilliant!'
@@ -289,7 +297,7 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
     return Panel(
       title: 'New workout',
       icon: Icons.play_arrow,
-      color: accent.from,
+      color: accent.color,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -328,7 +336,7 @@ class _WorkoutsScreenState extends State<WorkoutsScreen> {
             ),
           ],
           const SizedBox(height: 16),
-          GradientButton(
+          MainButton(
             onPressed: _starting ? null : _start,
             icon: Icons.play_arrow,
             label: 'Start ${_type.label.toLowerCase()}',
@@ -406,7 +414,7 @@ class RouteSketch extends StatelessWidget {
     height: 56,
     padding: const EdgeInsets.all(9),
     decoration: BoxDecoration(
-      color: Look.of(context).accent.from.withValues(alpha: .14),
+      color: Look.of(context).accent.color.withValues(alpha: .14),
       borderRadius: BorderRadius.circular(18),
     ),
     child: CustomPaint(
@@ -442,8 +450,7 @@ class _SketchPainter extends CustomPainter {
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..shader = LinearGradient(colors: [accent.from, accent.to])
-          .createShader(Offset.zero & size);
+      ..color = accent.color;
     for (final s in segments) {
       canvas.drawPath(
         Path()..addPolygon([
@@ -587,9 +594,9 @@ class LiveWorkout extends StatelessWidget {
                             ),
                           ),
                           Expanded(
-                            child: GradientButton(
-                              onPressed: () => _finish(context),
+                            child: HoldButton(
                               label: 'Finish',
+                              onDone: () => _finish(context),
                             ),
                           ),
                         ],

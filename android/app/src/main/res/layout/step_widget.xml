@@ -43,7 +43,7 @@
         android:layout_height="wrap_content"
         android:fontFamily="sans-serif-medium"
         android:maxLines="1"
-        android:textColor="#D5D9EA"
+        android:textColor="#DDD7CB"
         android:textSize="13sp" />
         <TextView
         android:id="@+id/detail"
@@ -51,7 +51,7 @@
         android:layout_height="wrap_content"
         android:fontFamily="sans-serif-medium"
         android:maxLines="1"
-        android:textColor="#A5ABC4"
+        android:textColor="#ABA59C"
         android:textSize="12sp" />
     </LinearLayout>
 </LinearLayout>

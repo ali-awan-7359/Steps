@@ -47,7 +47,7 @@ class StepSource {
     required int goal,
     required BodyMetrics body,
     required bool imperial,
-    required (int, int) accent,
+    required int accent,
   }) async {
     if (!Platform.isAndroid) return;
     await _channel.invokeMethod('configure', {
@@ -55,8 +55,7 @@ class StepSource {
       'strideM': body.strideM,
       'kcalPerStep': body.stepKcal(1000) / 1000,
       'imperial': imperial,
-      'accentFrom': accent.$1,
-      'accentTo': accent.$2,
+      'accent': accent,
     });
   }
 

@@ -14,7 +14,10 @@ import 'package:steps/app_state.dart';
 import 'package:steps/data/database.dart';
 import 'package:steps/data/models.dart';
 import 'package:steps/logic/dates.dart';
+import 'package:steps/logic/journeys.dart';
 import 'package:steps/logic/plans.dart';
+import 'package:steps/ui/screens/journeys.dart';
+import 'package:steps/ui/theme.dart';
 import 'package:steps/main.dart';
 import 'package:steps/services/workout_tracker.dart';
 
@@ -180,6 +183,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('setup', (tester) async {
+    final app = AppState(
+      await AppDatabase.open(inMemoryDatabasePath),
+      FakeSource(),
+      FakeReminders(),
+      FakeHealth(),
+    );
+    await app.load();
+    await open(tester, app, 892);
+    await save(tester, 'setup-0');
+    for (var i = 1; i < 5; i++) {
+      await tester.tap(find.text(i == 1 ? 'Let’s go' : 'Next'));
+      await tester.pumpAndSettle();
+      await save(tester, 'setup-$i');
+    }
+  });
+
   testWidgets('dark', (tester) async {
     final app = await demo();
     await open(tester, app, 2050);
@@ -197,6 +217,166 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await save(tester, '7-settings');
+  });
+
+  testWidgets('phone', (tester) async {
+    final app = await demo();
+    await open(tester, app, 892);
+    await save(tester, 'phone-today');
+    for (final tab in ['Reports', 'Train', 'Wellbeing', 'You']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      await save(tester, 'phone-${tab.toLowerCase()}');
+    }
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daily goal'));
+    await tester.pumpAndSettle();
+    await save(tester, 'phone-picker');
+  });
+
+  testWidgets('journeys', (tester) async {
+    final app = await demo();
+    await open(tester, app, 892);
+    await tester.tap(find.text('You').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Virtual journeys'));
+    await tester.pumpAndSettle();
+    await save(tester, 'journeys');
+    for (final j in Journey.all) {
+      openJourney(tester.element(find.byType(Scaffold).last), j);
+      await tester.pumpAndSettle();
+      await save(tester, 'journey-${j.id}');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  // The picture at the top of the README, made from the ones saved above.
+  testWidgets('banner', (tester) async {
+    const names = ['journey-pct', 'phone-today', 'phone-train'];
+    tester.view.physicalSize = const Size(1280, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final shots = [
+      for (final n in names)
+        MemoryImage(File('build/looks/$n.png').readAsBytesSync()),
+    ];
+    Widget phone(int i, double left, double top) => Positioned(
+      left: left,
+      top: top,
+      width: 262,
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: onAccent,
+          borderRadius: BorderRadius.circular(38),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(30),
+          child: Image(image: shots[i]),
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const Key('shot'),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(0, Brightness.dark),
+          home: Scaffold(
+            backgroundColor: accents.first.color,
+            body: Stack(
+              children: [
+                const Positioned(
+                  left: 64,
+                  top: 168,
+                  width: 430,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Steps',
+                        style: TextStyle(
+                          color: onAccent,
+                          fontSize: 118,
+                          height: 1,
+                          fontVariations: wide,
+                        ),
+                      ),
+                      SizedBox(height: 18),
+                      Text(
+                        'The step counter with nothing behind a paywall.',
+                        style: TextStyle(
+                          color: onAccent,
+                          fontSize: 30,
+                          height: 1.2,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                phone(0, 516, 150),
+                phone(2, 984, 150),
+                phone(1, 750, 48),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      for (final s in shots) {
+        await precacheImage(s, tester.element(find.byType(Stack).first));
+      }
+    });
+    await tester.pumpAndSettle();
+    await save(tester, 'banner');
+  });
+
+  // Frames for the animation in the README, 20 per second.
+  testWidgets('film', (tester) async {
+    final app = await demo();
+    tester.view.physicalSize = const Size(412, 892);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var n = 0;
+    Future<void> roll(int frames) async {
+      for (var i = 0; i < frames; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        await save(tester, 'film/${'${n++}'.padLeft(3, '0')}');
+      }
+    }
+
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const Key('shot'),
+        child: StepsApp(
+          app: app,
+          tracker: WorkoutTracker(app),
+          updater: FakeUpdater(),
+        ),
+      ),
+    );
+    await roll(30);
+    for (var i = 0; i < 2; i++) {
+      await tester.tapAt(const Offset(206, 260));
+      await roll(14);
+    }
+    app.celebration.value = 'Goal reached!';
+    await roll(36);
+    for (final tab in ['Reports', 'Train', 'Wellbeing', 'You']) {
+      await tester.tap(find.text(tab).last);
+      await roll(20);
+    }
+    openJourney(tester.element(find.byType(Scaffold).last), Journey.all[2]);
+    await roll(95);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    openJourney(tester.element(find.byType(Scaffold).last), Journey.all.last);
+    await roll(90);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('light', (tester) async {

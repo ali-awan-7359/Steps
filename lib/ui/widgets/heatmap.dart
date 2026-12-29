@@ -27,7 +27,7 @@ class _HeatmapState extends State<Heatmap> {
     final muted = t.textTheme.bodySmall?.copyWith(
       color: t.colorScheme.onSurfaceVariant,
     );
-    final accent = Look.of(context).accent.from;
+    final accent = Look.of(context).accent.color;
     final empty = t.colorScheme.surfaceContainerHighest;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

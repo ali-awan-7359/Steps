@@ -7,11 +7,15 @@ import 'data/models.dart';
 import 'logic/coach.dart';
 import 'logic/dates.dart';
 import 'logic/history.dart';
+import 'logic/import_steps.dart';
+import 'logic/journeys.dart';
 import 'logic/metrics.dart';
 import 'logic/plans.dart';
 import 'logic/quests.dart';
+import 'logic/recommend.dart';
 import 'logic/rewards.dart';
 import 'services/backup.dart';
+import 'services/cloud_backup.dart';
 import 'services/health_link.dart';
 import 'services/reminders.dart';
 import 'services/step_source.dart';
@@ -21,12 +25,19 @@ enum StepAccess { unknown, unavailable, denied, granted }
 
 /// Everything the screens show, loaded once and kept in step with the database.
 class AppState extends ChangeNotifier {
-  AppState(this.db, this.source, this.reminders, this.health);
+  AppState(
+    this.db,
+    this.source,
+    this.reminders,
+    this.health, [
+    CloudBackup? cloud,
+  ]) : cloud = cloud ?? CloudBackup();
 
   final AppDatabase db;
   final StepSource source;
   final Reminders reminders;
   final HealthLink health;
+  final CloudBackup cloud;
 
   final history = StepHistory();
   List<WaterEntry> water = [];
@@ -68,6 +79,9 @@ class AppState extends ChangeNotifier {
   BodyMetrics get body =>
       BodyMetrics(heightCm: heightCm, weightKg: weightKg, strideCm: strideCm);
   String? get workoutDraft => _settings['workout_draft'];
+
+  Activity? get activity => Activity.values.asNameMap()[_settings['activity']];
+  GoalAdvice get goalAdvice => recommendGoal(body, activity ?? Activity.light);
 
   bool get healthLinked => _settings['health'] == '1';
   String? get skippedUpdate => _settings['skipped_update'];
@@ -147,12 +161,7 @@ class AppState extends ChangeNotifier {
 
   // --- Journey --------------------------------------------------------------
 
-  Journey? get journey {
-    for (final j in Journey.all) {
-      if (j.id == _settings['journey']) return j;
-    }
-    return null;
-  }
+  Journey? get journey => Journey.byId(_settings['journey']);
 
   DateTime? get journeyStart {
     final s = _settings['journey_start'];
@@ -222,8 +231,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await _reward();
     await _schedule();
-    if (DateTime.now().difference(_healthAt).inMinutes >= 30) {
+    final now = DateTime.now();
+    if (now.difference(_healthAt).inMinutes >= 30) {
       await syncHealth();
+    }
+    if (onboarded &&
+        cloudPlace != null &&
+        now.difference(cloudAt ?? DateTime(2000)).inHours >= 20) {
+      await backUpToCloud();
     }
   }
 
@@ -267,7 +282,7 @@ class AppState extends ChangeNotifier {
       goal: history.goalOn(DateTime.now()),
       body: body,
       imperial: units.imperial,
-      accent: accentOf(accent).argb,
+      accent: accentOf(accent).color.toARGB32(),
     );
   }
 
@@ -397,7 +412,15 @@ class AppState extends ChangeNotifier {
     for (final h in own) {
       if (h.hour.isBefore(first)) first = h.hour;
     }
-    final data = await health.read(from: addDays(now, -29), stepsBefore: first);
+    // Older history is large, so it is fetched once.
+    final deep =
+        _settings['health_history'] != '1' && await health.hasHistory();
+    final data = await health.read(
+      from: deep
+          ? DateTime(now.year - 5, now.month, now.day)
+          : addDays(now, -29),
+      stepsBefore: first,
+    );
     final changed = history.merge(data.steps);
     if (changed.isNotEmpty) await db.putHours(changed);
     final known = {for (final w in weights) w.day};
@@ -413,6 +436,7 @@ class AppState extends ChangeNotifier {
       nights.add(s);
       await db.putLog(s);
     }
+    if (deep) await set('health_history', '1');
     weights = await db.weights();
     logs = await db.logs();
     notifyListeners();
@@ -448,8 +472,71 @@ class AppState extends ChangeNotifier {
 
   Future<String> backup() => encodeBackup(db);
 
+  static const _cloudKeys = [
+    'cloud_uri', 'cloud_place', 'cloud_at', 'cloud_failed', //
+  ];
+
+  String? get cloudPlace => _settings['cloud_place'];
+  bool get cloudFailed => _settings['cloud_failed'] == '1';
+  DateTime? get cloudAt {
+    final ms = int.tryParse(_settings['cloud_at'] ?? '');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  /// Asks where to keep the backup and makes the first one.
+  Future<bool> linkCloud() async {
+    try {
+      final file = await cloud.choose('steps-backup.json');
+      if (file == null) return false;
+      await set('cloud_uri', file.uri);
+      await set('cloud_place', file.place);
+    } on Exception catch (e) {
+      debugPrint('Backup: $e');
+      await set('cloud_failed', '1');
+      return true;
+    }
+    await backUpToCloud();
+    return true;
+  }
+
+  Future<void> backUpToCloud() async {
+    final uri = _settings['cloud_uri'];
+    if (uri == null) return;
+    try {
+      await cloud.write(uri, await backup());
+      await set('cloud_at', '${DateTime.now().millisecondsSinceEpoch}');
+      await set('cloud_failed', null);
+    } on Exception catch (e) {
+      debugPrint('Backup: $e');
+      await set('cloud_failed', '1');
+    }
+  }
+
+  Future<void> unlinkCloud() async {
+    final uri = _settings['cloud_uri'];
+    for (final k in _cloudKeys) {
+      await set(k, null);
+    }
+    if (uri != null) await cloud.forget(uri);
+  }
+
+  /// Adds daily totals from another app. Returns how many steps were new.
+  Future<int> importDays(Map<DateTime, int> days) async {
+    await sync();
+    final before = history.totalSteps;
+    final changed = history.merge(hoursToAdd(history, days, DateTime.now()));
+    if (changed.isNotEmpty) await db.putHours(changed);
+    notifyListeners();
+    return history.totalSteps - before;
+  }
+
   Future<void> restore(String text) async {
+    // The place for backups belongs to this phone, not to the backup.
+    final place = {for (final k in _cloudKeys) k: _settings[k]};
     await db.restore(decodeBackup(text));
+    for (final MapEntry(:key, :value) in place.entries) {
+      await db.setSetting(key, value);
+    }
     await load();
     // Fetch everything again: the backup may be older than the sensor's data.
     _settings.remove('last_sync');

@@ -18,6 +18,7 @@ class MainActivity : FlutterActivity() {
     private var wakeLock: PowerManager.WakeLock? = null
     private val updater by lazy { UpdateInstaller(this) }
     private val health by lazy { HealthBridge(this) }
+    private val backup by lazy { BackupFile(this) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -25,6 +26,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, "steps/sensor").setMethodCallHandler(::handle)
         MethodChannel(messenger, "steps/updater").setMethodCallHandler(updater::handle)
         MethodChannel(messenger, "steps/health").setMethodCallHandler(health::handle)
+        MethodChannel(messenger, "steps/backup").setMethodCallHandler(backup::handle)
         EventChannel(messenger, "steps/live").setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
                 StepStore.get(this@MainActivity).listener = { events.success(null) }
@@ -44,12 +46,13 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         keepAwake(false)
         health.close()
+        backup.close()
         super.onDestroy()
     }
 
     @Deprecated("FlutterActivity has no newer replacement")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (!health.onActivityResult(requestCode)) super.onActivityResult(requestCode, resultCode, data)
+        if (!health.onActivityResult(requestCode) && !backup.onActivityResult(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data)
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -66,8 +69,7 @@ class MainActivity : FlutterActivity() {
                     .putFloat("strideM", call.argument<Double>("strideM")!!.toFloat())
                     .putFloat("kcalPerStep", call.argument<Double>("kcalPerStep")!!.toFloat())
                     .putBoolean("imperial", call.argument<Boolean>("imperial")!!)
-                    .putInt("accentFrom", call.argument<Number>("accentFrom")!!.toInt())
-                    .putInt("accentTo", call.argument<Number>("accentTo")!!.toInt())
+                    .putInt("accent", call.argument<Number>("accent")!!.toInt())
                     .apply()
                 StepService.start(this)
                 result.success(null)

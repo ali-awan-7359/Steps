@@ -140,7 +140,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             if (_period != Period.day)
               MetricTile(
                 Icons.trending_up,
-                Look.of(context).accent.from,
+                Look.of(context).accent.color,
                 fmtInt(
                   recorded.isEmpty ? 0 : (total / recorded.length).round(),
                 ),

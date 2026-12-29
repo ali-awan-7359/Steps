@@ -5,42 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../logic/rewards.dart';
 import '../theme.dart';
 
-(IconData, Color, Color) _style(BadgeKind b) => switch (b) {
-  BadgeKind.day => (
-    Icons.directions_walk,
-    const Color(0xFF38F0B0),
-    const Color(0xFF0E9E86),
-  ),
-  BadgeKind.streak => (
-    Icons.local_fire_department,
-    const Color(0xFFFFB84D),
-    const Color(0xFFFF4F4F),
-  ),
-  BadgeKind.distance => (
-    Icons.public,
-    const Color(0xFF5CC8FF),
-    const Color(0xFF3B63F5),
-  ),
-  BadgeKind.workout => (
-    Icons.fitness_center,
-    const Color(0xFFFF8CC6),
-    const Color(0xFFD93A8C),
-  ),
-  BadgeKind.water => (
-    Icons.water_drop,
-    const Color(0xFF6FE9FF),
-    const Color(0xFF1896E0),
-  ),
-  BadgeKind.quest => (
-    Icons.auto_awesome,
-    const Color(0xFFFFE566),
-    const Color(0xFFF09A1A),
-  ),
-  BadgeKind.level => (
-    Icons.military_tech,
-    const Color(0xFFC7A6FF),
-    const Color(0xFF7A4DF0),
-  ),
+(IconData, Color) _style(BadgeKind b) => switch (b) {
+  BadgeKind.day => (Icons.directions_walk, Hue.time),
+  BadgeKind.streak => (Icons.local_fire_department, Hue.energy),
+  BadgeKind.distance => (Icons.public, Hue.distance),
+  BadgeKind.workout => (Icons.fitness_center, Hue.mood),
+  BadgeKind.water => (Icons.water_drop, Hue.water),
+  BadgeKind.quest => (Icons.auto_awesome, Hue.fast),
+  BadgeKind.level => (Icons.military_tech, Hue.sleep),
 };
 
 /// A badge: bright when earned, otherwise grey with its progress around it.
@@ -52,16 +24,15 @@ class Medal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, light, deep) = _style(a.kind);
+    final (icon, color) = _style(a.kind);
     final c = Theme.of(context).colorScheme;
     return SizedBox.square(
       dimension: size,
       child: CustomPaint(
         painter: _MedalPainter(
-          a.done ? light : c.surfaceContainerHighest,
-          a.done ? deep : c.surfaceContainerHighest,
+          a.done ? color : c.surfaceContainerHighest,
           a.done ? null : a.fraction,
-          light,
+          color,
         ),
         child: Icon(
           icon,
@@ -74,9 +45,9 @@ class Medal extends StatelessWidget {
 }
 
 class _MedalPainter extends CustomPainter {
-  _MedalPainter(this.light, this.deep, this.progress, this.ink);
+  _MedalPainter(this.fill, this.progress, this.ink);
 
-  final Color light, deep, ink;
+  final Color fill, ink;
   final double? progress;
 
   Path _hexagon(Offset c, double r) {
@@ -99,25 +70,20 @@ class _MedalPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero), r = size.width / 2 - 3;
-    final gradient = LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [light, deep],
-    ).createShader(Offset.zero & size);
     final outline = _hexagon(c, r);
     if (progress == null) {
       canvas
-        ..drawPath(outline, Paint()..shader = gradient)
+        ..drawPath(outline, Paint()..color = fill)
         ..drawPath(
           _hexagon(c, r * .8),
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2
-            ..color = Colors.white.withValues(alpha: .55),
+            ..color = onAccent.withValues(alpha: .35),
         );
       return;
     }
-    canvas.drawPath(_hexagon(c, r * .84), Paint()..color = light);
+    canvas.drawPath(_hexagon(c, r * .84), Paint()..color = fill);
     final metric = outline.computeMetrics().first;
     canvas.drawPath(
       metric.extractPath(0, metric.length * progress!),
@@ -131,5 +97,5 @@ class _MedalPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MedalPainter o) =>
-      o.light != light || o.progress != progress;
+      o.fill != fill || o.progress != progress;
 }

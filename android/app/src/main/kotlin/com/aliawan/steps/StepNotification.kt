@@ -11,8 +11,7 @@ import java.util.Locale
 class TodayStats(context: Context, val steps: Long, val activeMs: Long, val hours: LongArray, val paused: Boolean) {
     private val prefs = StepStore.prefs(context)
     val goal = prefs.getInt("goal", StepService.DEFAULT_GOAL).coerceAtLeast(1)
-    val from = prefs.getInt("accentFrom", 0xFF2EE6A8.toInt())
-    val to = prefs.getInt("accentTo", 0xFF1FA2FF.toInt())
+    val accent = prefs.getInt("accent", 0xFFFF6B2C.toInt())
     val fraction = steps / goal.toFloat()
     val percent = "${(fraction * 100).toInt()}%"
     private val imperial = prefs.getBoolean("imperial", false)
@@ -45,11 +44,11 @@ object StepNotification {
             common(s)
             setTextViewText(R.id.status, s.status)
             setTextViewText(R.id.active, s.active)
-            setImageViewBitmap(R.id.hours, StatArt.hours(480, 72, s.hours, s.from, s.to))
+            setImageViewBitmap(R.id.hours, StatArt.hours(480, 72, s.hours, s.accent))
         }
         return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_steps)
-            .setColor(s.from)
+            .setColor(s.accent)
             // Used by watches, screen readers and launchers that skip custom views.
             .setContentTitle("${StepService.format(s.steps)} steps")
             .setContentText(s.status)
@@ -68,7 +67,7 @@ object StepNotification {
     }
 
     private fun RemoteViews.common(s: TodayStats) {
-        setImageViewBitmap(R.id.ring, StatArt.ring(168, s.fraction, s.from, s.to))
+        setImageViewBitmap(R.id.ring, StatArt.ring(168, s.fraction, s.accent))
         setTextViewText(R.id.percent, s.percent)
         setTextViewText(R.id.steps, StepService.format(s.steps))
         setTextViewText(R.id.goal, "/ ${StepService.format(s.goal.toLong())}")

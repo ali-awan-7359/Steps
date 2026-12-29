@@ -2,6 +2,7 @@ package com.aliawan.steps
 
 import android.app.Activity
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ExerciseSessionRecord
@@ -46,6 +47,13 @@ class HealthBridge(private val activity: Activity) {
         HealthPermission.getWritePermission(HydrationRecord::class),
     )
 
+    /** Without it, only the last 30 days before the first permission can be read. */
+    private val history = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
+
+    private fun hasHistory() = client.features.getFeatureStatus(
+        HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY,
+    ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+
     fun close() = scope.cancel()
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -57,14 +65,14 @@ class HealthBridge(private val activity: Activity) {
                     else -> "missing"
                 },
             )
-            "granted" -> answer(result) { granted().size }
+            "history" -> answer(result) { history in client.permissionController.getGrantedPermissions() }
             "request" -> {
                 if (waiting != null) return result.success(0)
                 waiting = result
                 @Suppress("DEPRECATION")
                 activity.startActivityForResult(
                     PermissionController.createRequestPermissionResultContract()
-                        .createIntent(activity, permissions),
+                        .createIntent(activity, if (hasHistory()) permissions + history else permissions),
                     REQUEST,
                 )
             }
@@ -101,27 +109,28 @@ class HealthBridge(private val activity: Activity) {
 
     private suspend inline fun <reified T : Record> all(from: Instant, to: Instant): List<T> {
         if (HealthPermission.getReadPermission(T::class) !in granted() || !from.isBefore(to)) return emptyList()
-        return pages(T::class, from, to).filter { it.metadata.dataOrigin.packageName != activity.packageName }
+        val out = ArrayList<T>()
+        pages(T::class, from, to) { out += it }
+        return out
     }
 
-    private suspend fun <T : Record> pages(type: KClass<T>, from: Instant, to: Instant): List<T> {
-        val out = ArrayList<T>()
+    /** Hands over other apps' records page by page: years of steps are too many to hold at once. */
+    private suspend fun <T : Record> pages(type: KClass<T>, from: Instant, to: Instant, use: (List<T>) -> Unit) {
         var token: String? = null
         do {
             val page = client.readRecords(
                 ReadRecordsRequest(type, TimeRangeFilter.between(from, to), pageSize = 1000, pageToken = token),
             )
-            out += page.records
+            use(page.records.filter { it.metadata.dataOrigin.packageName != activity.packageName })
             token = page.pageToken
         } while (token != null)
-        return out
     }
 
     private suspend fun read(from: Instant, stepsBefore: Instant): Map<String, Any> {
         // Several apps may report the same walk. Add up each app on its own and
         // use the one that counted most in that hour.
         val hours = HashMap<Long, HashMap<String, Double>>()
-        for (r in all<StepsRecord>(from, stepsBefore)) {
+        fun add(r: StepsRecord) {
             val start = r.startTime.toEpochMilli()
             val end = minOf(r.endTime, stepsBefore).toEpochMilli()
             val length = (r.endTime.toEpochMilli() - start).coerceAtLeast(1)
@@ -133,6 +142,9 @@ class HealthBridge(private val activity: Activity) {
                     .merge(r.metadata.dataOrigin.packageName, r.count * (until - t) / length.toDouble(), Double::plus)
                 t = until
             }
+        }
+        if (HealthPermission.getReadPermission(StepsRecord::class) in granted() && from.isBefore(stepsBefore)) {
+            pages(StepsRecord::class, from, stepsBefore) { it.forEach(::add) }
         }
         val now = Instant.now()
         return mapOf(

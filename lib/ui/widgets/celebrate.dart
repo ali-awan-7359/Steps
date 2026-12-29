@@ -82,7 +82,7 @@ class _CelebrateState extends State<Celebrate>
                               vertical: 16,
                             ),
                             decoration: BoxDecoration(
-                              gradient: look.gradient,
+                              color: look.accent.color,
                               borderRadius: BorderRadius.circular(22),
                             ),
                             child: Text(
@@ -90,7 +90,7 @@ class _CelebrateState extends State<Celebrate>
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 color: onAccent,
-                                fontFamily: 'Outfit',
+                                fontFamily: 'Archivo',
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
                                 decoration: TextDecoration.none,
@@ -120,7 +120,7 @@ class _Confetti extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rnd = math.Random(7);
-    final colors = [accent.from, accent.to, Hue.fast, Hue.mood, Colors.white];
+    final colors = [accent.color, Hue.water, Hue.fast, Hue.mood, Colors.white];
     for (var i = 0; i < 90; i++) {
       final x = rnd.nextDouble(), delay = rnd.nextDouble() * .3;
       final speed = .8 + rnd.nextDouble() * .7, spin = rnd.nextDouble() * 12;

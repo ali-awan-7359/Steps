@@ -42,7 +42,7 @@ class UpdateCard extends StatelessWidget {
       return Panel(
         title: title,
         icon: Icons.system_update,
-        color: Look.of(context).accent.from,
+        color: Look.of(context).accent.color,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
@@ -54,7 +54,7 @@ class UpdateCard extends StatelessWidget {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             if (updater.stage == UpdateStage.downloading)
-              GradientBar(updater.progress),
+              ProgressBar(updater.progress),
             if (updater.stage == UpdateStage.idle ||
                 updater.stage == UpdateStage.current)
               FilledButton.tonal(
@@ -68,7 +68,7 @@ class UpdateCard extends StatelessWidget {
                   if (onLater != null)
                     TextButton(onPressed: onLater, child: const Text('Later')),
                   Expanded(
-                    child: GradientButton(
+                    child: MainButton(
                       label: 'Update now',
                       onPressed: updater.install,
                     ),

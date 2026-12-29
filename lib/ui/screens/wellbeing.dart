@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
@@ -10,6 +11,7 @@ import '../../logic/metrics.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/progress_ring.dart';
+import '../widgets/touch.dart';
 
 const _moods = [
   (Icons.sentiment_very_dissatisfied, 'Awful'),
@@ -62,26 +64,34 @@ class WellbeingScreen extends StatelessWidget {
               for (final (i, (icon, label)) in _moods.indexed)
                 Expanded(
                   child: InkResponse(
-                    onTap: () => app.putLog(
-                      LogEntry(
-                        id: today?.id,
-                        kind: LogKind.mood,
-                        at: now,
-                        value: i + 1,
-                      ),
-                    ),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      app.putLog(
+                        LogEntry(
+                          id: today?.id,
+                          kind: LogKind.mood,
+                          at: now,
+                          value: i + 1,
+                        ),
+                      );
+                    },
                     child: Semantics(
                       selected: today?.value == i + 1,
                       button: true,
                       child: Column(
                         spacing: 4,
                         children: [
-                          Icon(
-                            icon,
-                            size: 38,
-                            color: today?.value == i + 1
-                                ? Hue.mood
-                                : c.onSurfaceVariant,
+                          AnimatedScale(
+                            scale: today?.value == i + 1 ? 1.25 : 1,
+                            duration: const Duration(milliseconds: 350),
+                            curve: Curves.elasticOut,
+                            child: Icon(
+                              icon,
+                              size: 38,
+                              color: today?.value == i + 1
+                                  ? Hue.mood
+                                  : c.onSurfaceVariant,
+                            ),
                           ),
                           Text(label, style: const TextStyle(fontSize: 12)),
                         ],
@@ -108,6 +118,11 @@ class WellbeingScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _drink(BuildContext context, AppState app) async {
+    unawaited(HapticFeedback.mediumImpact());
+    await app.addWater(app.cupMl);
+  }
+
   Widget _water(BuildContext context, AppState app) {
     final now = DateTime.now();
     final drunk = app.waterOn(now);
@@ -131,7 +146,16 @@ class WellbeingScreen extends StatelessWidget {
           Row(
             spacing: 20,
             children: [
-              WaterGlass(drunk / app.waterGoal),
+              Tooltip(
+                message: 'Tap the glass to drink ${app.cupMl} ml',
+                child: Bouncy(
+                  scale: .9,
+                  child: GestureDetector(
+                    onTap: () => _drink(context, app),
+                    child: WaterGlass(drunk / app.waterGoal),
+                  ),
+                ),
+              ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -154,7 +178,7 @@ class WellbeingScreen extends StatelessWidget {
                         backgroundColor: Hue.water,
                         foregroundColor: onAccent,
                       ),
-                      onPressed: () => app.addWater(app.cupMl),
+                      onPressed: () => _drink(context, app),
                       icon: const Icon(Icons.add),
                       label: Text('${app.cupMl} ml'),
                     ),
@@ -281,14 +305,15 @@ class WellbeingScreen extends StatelessWidget {
       color: Hue.time,
       trailing: FilledButton.tonal(
         onPressed: () async {
-          final v = await askNumber(
+          final imperial = app.units.imperial;
+          final v = await pickValue(
             context,
             title: 'Today’s weight',
-            min: app.units.weight(20).roundToDouble(),
-            max: app.units.weight(400).roundToDouble(),
-            initial: app.units.weight(app.weightKg),
-            unit: app.units.weightUnit,
-            digits: 1,
+            value: app.units.weight(app.weightKg),
+            min: imperial ? 50 : 25,
+            max: imperial ? 600 : 275,
+            step: imperial ? .5 : .1,
+            format: (v) => '${v.toStringAsFixed(1)} ${app.units.weightUnit}',
           );
           if (v != null) {
             await app.setWeight(dayOf(DateTime.now()), app.units.toKg(v));
@@ -685,15 +710,7 @@ class _GlassPainter extends CustomPainter {
           wave(v * 8, 4),
           Paint()..color = Hue.water.withValues(alpha: .4),
         )
-        ..drawPath(
-          wave(v * 8 + 2, 0),
-          Paint()
-            ..shader = const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF5BD3FF), Color(0xFF1577E6)],
-            ).createShader(Rect.fromLTRB(0, y, w, h)),
-        );
+        ..drawPath(wave(v * 8 + 2, 0), Paint()..color = Hue.water);
     }
     canvas
       ..drawRRect(
@@ -735,12 +752,7 @@ class _TrendPainter extends CustomPainter {
           ..lineTo(points.last.dx, box.bottom)
           ..lineTo(points.first.dx, box.bottom)
           ..close(),
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [color.withValues(alpha: .3), color.withValues(alpha: 0)],
-          ).createShader(box),
+        Paint()..color = color.withValues(alpha: .16),
       )
       ..drawPath(
         Path()..addPolygon(points, false),

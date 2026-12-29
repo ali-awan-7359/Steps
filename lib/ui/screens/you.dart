@@ -1,15 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
-import '../../logic/dates.dart';
 import '../../logic/metrics.dart';
-import '../../logic/rewards.dart';
 import '../../services/updater.dart';
 import '../../services/workout_tracker.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/medal.dart';
 import '../widgets/progress_ring.dart';
+import 'journeys.dart';
 import 'settings.dart';
 
 class YouScreen extends StatelessWidget {
@@ -80,7 +79,7 @@ class YouScreen extends StatelessWidget {
                     spacing: 10,
                     children: [
                       Text(app.journey!.name),
-                      GradientBar(
+                      ProgressBar(
                         app.journeyKm / app.journey!.km,
                         color: Hue.distance,
                       ),
@@ -122,7 +121,7 @@ class _LevelCard extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        gradient: Look.of(context).gradient,
+        color: Look.of(context).accent.color,
       ),
       child: Row(
         spacing: 20,
@@ -218,65 +217,6 @@ class AchievementsScreen extends StatelessWidget {
                 ),
               ),
           ]),
-        ],
-      ),
-    );
-  }
-}
-
-class JourneysScreen extends StatelessWidget {
-  const JourneysScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Virtual journeys')),
-      body: PageList(
-        children: [
-          const Note(
-            'Pick a route and every step from today moves you along it. '
-            'Distances are approximate.',
-          ),
-          for (final j in Journey.all)
-            Panel(
-              title: j.name,
-              trailing: app.journey == j
-                  ? TextButton(
-                      onPressed: () => app.set('journey', null),
-                      child: const Text('Stop'),
-                    )
-                  : FilledButton.tonal(
-                      onPressed: () async {
-                        if (app.journey != null &&
-                            !await confirm(
-                              context,
-                              title: 'Switch journey?',
-                              body:
-                                  'Your progress on ${app.journey!.name} will '
-                                  'be lost.',
-                              action: 'Switch',
-                            )) {
-                          return;
-                        }
-                        await app.set('journey_start', dayKey(DateTime.now()));
-                        await app.set('journey', j.id);
-                      },
-                      child: const Text('Start'),
-                    ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 8,
-                children: [
-                  Text(
-                    '${j.detail}  ·  '
-                    '${app.units.distanceText(j.km * 1000, digits: 0)}',
-                  ),
-                  if (app.journey == j)
-                    GradientBar(app.journeyKm / j.km, color: Hue.distance),
-                ],
-              ),
-            ),
         ],
       ),
     );

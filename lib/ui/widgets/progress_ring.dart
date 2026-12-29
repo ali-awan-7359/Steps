@@ -12,22 +12,23 @@ class ProgressRing extends StatelessWidget {
     this.size = 260,
     this.stroke = 24,
     this.color,
-    this.glow = false,
+    this.track,
   });
 
   final double fraction;
   final double size;
   final double stroke;
 
-  /// One flat colour in place of the accent gradient.
+  /// One flat colour in place of the accent.
   final Color? color;
-  final bool glow;
+
+  /// The unfilled part.
+  final Color? track;
   final Widget? child;
 
   @override
   Widget build(BuildContext context) {
     final accent = Look.of(context).accent;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox.square(
       dimension: size,
       child: TweenAnimationBuilder(
@@ -40,10 +41,8 @@ class ProgressRing extends StatelessWidget {
           painter: _RingPainter(
             v,
             stroke,
-            color ?? accent.from,
-            color ?? accent.to,
-            Theme.of(context).colorScheme.surfaceContainerHighest,
-            glow && dark,
+            color ?? accent.color,
+            track ?? Theme.of(context).colorScheme.surfaceContainerHighest,
           ),
           child: child,
         ),
@@ -59,11 +58,10 @@ class ProgressRing extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter(this.v, this.stroke, this.from, this.to, this.track, this.glow);
+  _RingPainter(this.v, this.stroke, this.color, this.track);
 
   final double v, stroke;
-  final Color from, to, track;
-  final bool glow;
+  final Color color, track;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -75,39 +73,16 @@ class _RingPainter extends CustomPainter {
     canvas.drawArc(rect, 0, 2 * math.pi, false, pen..color = track);
     if (v <= 0) return;
     final turn = math.min(v, 1.0);
-    // The gradient starts a little before the top so the round cap matches.
-    const lead = .06;
-    final shader = SweepGradient(
-      colors: [from, from, to, from],
-      stops: [0, lead, lead + (1 - lead) * math.max(turn, .5) * .98, 1],
-      transform: const GradientRotation(-math.pi / 2 - lead * 2 * math.pi),
-    ).createShader(rect);
-    if (glow) {
-      canvas.drawArc(
-        rect,
-        -math.pi / 2,
-        2 * math.pi * turn,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke * .9
-          ..strokeCap = StrokeCap.round
-          ..shader = shader
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, stroke * .7),
-      );
-    }
     canvas.drawArc(
       rect,
       -math.pi / 2,
       2 * math.pi * turn,
       false,
-      pen
-        ..color = Colors.white
-        ..shader = shader,
+      pen..color = color,
     );
   }
 
   @override
   bool shouldRepaint(_RingPainter o) =>
-      o.v != v || o.from != from || o.to != to || o.track != track;
+      o.v != v || o.color != color || o.track != track;
 }

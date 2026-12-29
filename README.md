@@ -1,8 +1,50 @@
+<p align="center">
+  <a href="https://github.com/ali-awan-7359/Steps/releases/latest"><img src="docs/media/banner.png" alt="Steps, the step counter with nothing behind a paywall" width="100%"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ali-awan-7359/Steps/releases/latest"><img src="https://img.shields.io/github/v/release/ali-awan-7359/Steps?style=for-the-badge&label=Download&color=FF6B2C&labelColor=161412" alt="Download the latest version"></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-68CC97?style=for-the-badge&labelColor=161412" alt="Android 8.0 or later">
+  <img src="https://img.shields.io/badge/iPhone-iOS_15%2B-6FAEFF?style=for-the-badge&labelColor=161412" alt="iPhone with iOS 15 or later">
+  <a href="https://github.com/ali-awan-7359/Steps/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ali-awan-7359/Steps/ci.yml?branch=main&style=for-the-badge&label=Checks&labelColor=161412" alt="Status of the checks"></a>
+</p>
+
 # Steps
 
-A free step counter and walking companion for Android and iPhone. No ads, no
-account, no subscription: the features that pedometer apps usually charge for are
-simply included.
+A free step counter and walking companion for Android and iPhone. **No ads, no
+account, no subscription.** What other pedometers charge for is simply included.
+
+<p align="center">
+  <img src="docs/media/teaser.gif" alt="The app in motion: the daily ring, reports, water, and 3D journeys" width="760">
+</p>
+
+## Walk somewhere famous
+
+Your everyday steps carry you along the Camino, Hadrian’s Wall, the Pacific Crest
+Trail or right around the Moon. Every journey is a little 3D model you can spin,
+with the real stops along the way and how many days it takes at your pace.
+
+<p align="center">
+  <img src="docs/media/journey-camino.png" alt="The Camino Francés as a 3D landscape" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/media/journey-moon.png" alt="The route around the Moon" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/media/goal.png" alt="A recommended goal of 7,000 steps" width="260">
+</p>
+
+## A look around
+
+| Today | Reports | Train | Wellbeing | You |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/media/today.png" alt="Today screen" width="170"> | <img src="docs/media/reports.png" alt="Reports screen" width="170"> | <img src="docs/media/train.png" alt="Train screen" width="170"> | <img src="docs/media/wellbeing.png" alt="Wellbeing screen" width="170"> | <img src="docs/media/you.png" alt="You screen" width="170"> |
+
+And in the notification shade, your whole day at a glance:
+
+<p align="center">
+  <img src="docs/media/notification.png" alt="Notification with the goal ring, distance, calories, active time and steps by hour" width="480">
+</p>
+
+<sub>Pictures are drawn by the app itself with made-up data.</sub>
 
 ## Download
 
@@ -12,15 +54,25 @@ to allow installs from your browser or file manager the first time.
 
 After that the app updates itself: it looks for a new version when it starts, and
 *You > Settings > Check for updates* does so at any time. Version 1.0 has no
-updater, so install 1.1 over it by hand; your steps are kept.
-
-To bring in earlier steps from Samsung Health, let Samsung Health share with
-Health Connect in its settings, then use *You > Settings > Connect* in this app.
+updater, so install a newer version over it by hand; your steps are kept.
 
 For iPhone, see [below](#iphone).
 
-## Features
+## Moving from another app
 
+*You > Settings > Import from another app* offers three ways:
+
+- **Health Connect**, for Samsung Health and every other Android app that shares
+  its steps there. Allow access to past data to go back up to five years.
+- **A file**: a CSV with a date and a steps column, or the zip from Samsung Health
+  or Google Takeout (Fit)
+- **By hand**, one day at a time
+
+Days that already have more steps in the app are never lowered.
+
+## Everything in it
+
+- **A goal that fits you**, worked out from your height, weight and activity
 - **Step counting** from the phone's own low-power sensor, with distance,
   calories, active time and an hourly chart
 - **Race your usual day**: see whether you are ahead, and where today is heading
@@ -33,9 +85,11 @@ For iPhone, see [below](#iphone).
   tells you when to speed up and slow down
 - **Wellbeing**: water, sleep, mood, fasting, weight and BMI, heart rate and body
   measurements
-- **Virtual journeys**: walk the Camino or around the Moon with everyday steps
-- **Shareable day card**, goals with streaks, reminders, backup and CSV export
-- Dark, light and pure black themes in six colour gradients; metric or imperial
+- **Six virtual journeys** in 3D
+- **Daily backup to your own Google Drive**, without giving the app access to your
+  account, plus backup files and CSV export
+- **Shareable day card**, goals with streaks and reminders
+- Dark, light and pure black themes in six colours; metric or imperial
 
 ### Differences between the platforms
 
@@ -47,6 +101,7 @@ For iPhone, see [below](#iphone).
 | Pause counting | Yes | No |
 | Coach without GPS | Yes | No, iOS suspends the app |
 | Samsung Health and others, through Health Connect | Yes | No |
+| Daily backup to Google Drive | Yes | No, but backup files work |
 | Updates from inside the app | Yes | No |
 
 Not included: sync with Apple Health, and a smartwatch app.
@@ -87,7 +142,7 @@ Keep a safe copy of the signing key: without it, no update can be installed over
 the existing app.
 
 `flutter test tool/preview_test.dart` draws the screens with made-up data into
-`build/looks`.
+`build/looks`, including the pictures on this page.
 
 ### iPhone
 
@@ -107,7 +162,9 @@ you open it, as long as the phone was not restarted in between.
 
 ## Privacy
 
-Everything is stored on the phone. The app asks GitHub for new versions when it
+Everything is stored on the phone. If you turn on the Google Drive backup, Android's
+file picker creates one file in your Drive and the app can only reach that file. The
+app asks GitHub for new versions when it
 starts; that request carries no personal data. Health Connect is used only if you
 connect it, and stays on the phone. Map images come from OpenStreetMap, which
 therefore sees the area you view when a route is on screen. On Android, the

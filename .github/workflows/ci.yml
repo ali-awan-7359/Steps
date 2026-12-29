@@ -1,16 +1,41 @@
 name: CI
 on:
   push:
+    # Not for tags: they point at commits that were already checked.
+    branches: ['**']
   pull_request:
 
 permissions:
   contents: read
+  actions: read
+
+# A newer push replaces the run before it, so waiting Mac jobs do not pile up.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   FLUTTER_VERSION: 3.50.4
 
 jobs:
+  # Merging or branching repeats a commit. One that passed is not built again.
+  check:
+    runs-on: ubuntu-latest
+    # Pull requests from this repository are covered by their push.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success" -q .total_count)
+          echo "passed=$([ "$n" -gt 0 ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: check
+    if: needs.check.outputs.passed == 'no'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +47,8 @@ jobs:
       - run: flutter test
 
   android:
+    needs: check
+    if: needs.check.outputs.passed == 'no'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +64,10 @@ jobs:
         working-directory: android
 
   ios:
+    needs: check
+    if: needs.check.outputs.passed == 'no'
     runs-on: macos-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: |

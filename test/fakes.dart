@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:steps/data/models.dart';
 import 'package:steps/logic/metrics.dart';
+import 'package:steps/services/cloud_backup.dart';
 import 'package:steps/services/health_link.dart';
 import 'package:steps/services/reminders.dart';
 import 'package:steps/services/step_source.dart';
@@ -37,7 +38,7 @@ class FakeSource implements StepSource {
     required int goal,
     required BodyMetrics body,
     required bool imperial,
-    required (int, int) accent,
+    required int accent,
   }) async => this.goal = goal;
   @override
   Future<bool> isPaused() async => false;
@@ -77,16 +78,24 @@ class FakeReminders implements Reminders {
 class FakeHealth implements HealthLink {
   HealthData data = const HealthData([], [], []);
   final written = <HourStat>[];
+  bool history = false;
+  DateTime? from;
 
   @override
   Future<HealthStatus> status() async => HealthStatus.ready;
   @override
   Future<bool> connect() async => true;
   @override
+  Future<bool> hasHistory() async => history;
+  @override
   Future<HealthData> read({
     required DateTime from,
     required DateTime stepsBefore,
-  }) async => data;
+  }) async {
+    this.from = from;
+    return data;
+  }
+
   @override
   Future<void> write({
     List<HourStat> steps = const [],
@@ -94,6 +103,25 @@ class FakeHealth implements HealthLink {
     double? weightKg,
     int? waterMl,
   }) async => written.addAll(steps);
+}
+
+class FakeCloud implements CloudBackup {
+  final files = <String, String>{};
+  bool broken = false;
+
+  @override
+  bool get supported => true;
+  @override
+  Future<({String uri, String place})?> choose(String name) async =>
+      (uri: 'drive/$name', place: 'Google Drive');
+  @override
+  Future<void> write(String uri, String text) async {
+    if (broken) throw Exception('offline');
+    files[uri] = text;
+  }
+
+  @override
+  Future<void> forget(String uri) async => files.remove(uri);
 }
 
 class FakeUpdater extends Updater {

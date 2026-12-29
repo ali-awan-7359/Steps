@@ -18,6 +18,7 @@ import 'ui/screens/you.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/celebrate.dart';
 import 'ui/widgets/common.dart';
+import 'ui/widgets/touch.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -120,21 +121,15 @@ class _HomeShellState extends State<HomeShell> {
         3 => const WellbeingScreen(),
         _ => YouScreen(tracker: widget.tracker, updater: widget.updater),
       },
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.directions_walk),
-            label: 'Today',
-          ),
-          NavigationDestination(icon: Icon(Icons.bar_chart), label: 'Reports'),
-          NavigationDestination(
-            icon: Icon(Icons.fitness_center),
-            label: 'Train',
-          ),
-          NavigationDestination(icon: Icon(Icons.favorite), label: 'Wellbeing'),
-          NavigationDestination(icon: Icon(Icons.person), label: 'You'),
+      bottomNavigationBar: GlideBar(
+        index: _tab,
+        onTap: (i) => setState(() => _tab = i),
+        items: const [
+          (Icons.directions_walk, 'Today'),
+          (Icons.bar_chart, 'Reports'),
+          (Icons.fitness_center, 'Train'),
+          (Icons.favorite, 'Wellbeing'),
+          (Icons.person, 'You'),
         ],
       ),
     ),

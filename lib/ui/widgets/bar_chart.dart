@@ -200,15 +200,7 @@ class _BarPainter extends CustomPainter {
         final a = strong ? 1.0 : .45;
         canvas.drawRRect(
           RRect.fromRectAndCorners(bar, topLeft: r, topRight: r),
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                accent.from.withValues(alpha: a),
-                accent.to.withValues(alpha: a),
-              ],
-            ).createShader(Rect.fromLTRB(0, top, size.width, bottom)),
+          Paint()..color = accent.color.withValues(alpha: a),
         );
       }
       final label = w.axisLabel(i);

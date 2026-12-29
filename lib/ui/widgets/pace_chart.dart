@@ -54,7 +54,7 @@ class _PaceChartState extends State<PaceChart> {
             runSpacing: 4,
             children: [
               key(
-                Look.of(context).accent.from,
+                Look.of(context).accent.color,
                 h == null || h >= r.today.length
                     ? 'Today'
                     : 'Today ${fmtInt(r.today[h])}',
@@ -158,21 +158,11 @@ class _PacePainter extends CustomPainter {
     );
     final mine = line(r.today);
     final end = at(r.today.length, r.today.last);
-    final shader = LinearGradient(colors: [accent.to, accent.from])
-        .createShader(Rect.fromLTRB(0, 0, end.dx, size.height));
     canvas.drawPath(
       Path.from(mine)
         ..lineTo(end.dx, box.bottom)
         ..close(),
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            accent.from.withValues(alpha: .3),
-            accent.from.withValues(alpha: 0),
-          ],
-        ).createShader(Rect.fromLTRB(0, end.dy, size.width, box.bottom)),
+      Paint()..color = accent.color.withValues(alpha: .16),
     );
     canvas.drawPath(
       mine,
@@ -181,9 +171,9 @@ class _PacePainter extends CustomPainter {
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round
         ..strokeWidth = 4
-        ..shader = shader,
+        ..color = accent.color,
     );
-    canvas.drawCircle(end, 6, Paint()..color = accent.from);
+    canvas.drawCircle(end, 6, Paint()..color = accent.color);
     canvas.drawCircle(end, 2.5, Paint()..color = onAccent);
   }
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import 'touch.dart';
 
 class Panel extends StatelessWidget {
   const Panel({
@@ -16,7 +17,7 @@ class Panel extends StatelessWidget {
   final String? title;
   final IconData? icon;
 
-  /// Tints the icon and the corner of the card.
+  /// Colours the icon.
   final Color? color;
   final Widget? trailing;
   final VoidCallback? onTap;
@@ -27,27 +28,15 @@ class Panel extends StatelessWidget {
     final t = Theme.of(context);
     final c = t.colorScheme;
     final tint = color ?? c.primary;
-    return Material(
+    final card = Material(
       color: Colors.transparent,
       child: Ink(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Look.of(context).line),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: const Alignment(.4, .8),
-            colors: [
-              Color.lerp(
-                c.surfaceContainerLow,
-                tint,
-                color == null ? .03 : .12,
-              )!,
-              c.surfaceContainerLow,
-            ],
-          ),
+          borderRadius: BorderRadius.circular(20),
+          color: c.surfaceContainerLow,
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(20),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(18),
@@ -58,7 +47,7 @@ class Panel extends StatelessWidget {
                   Row(
                     children: [
                       if (icon != null) ...[
-                        IconBubble(icon!, tint),
+                        Icon(icon, size: 24, color: tint),
                         const SizedBox(width: 10),
                       ],
                       Expanded(
@@ -66,7 +55,7 @@ class Panel extends StatelessWidget {
                           title!,
                           style: t.textTheme.titleMedium?.copyWith(
                             fontSize: 18,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -82,6 +71,7 @@ class Panel extends StatelessWidget {
         ),
       ),
     );
+    return onTap == null ? card : Bouncy(scale: .98, child: card);
   }
 }
 
@@ -104,7 +94,7 @@ class IconBubble extends StatelessWidget {
   );
 }
 
-/// A big number with its unit, on a card tinted in the colour of what it counts.
+/// A big number with its unit, on a block in the colour of what it counts.
 class MetricTile extends StatelessWidget {
   const MetricTile(this.icon, this.color, this.value, this.label, {super.key});
 
@@ -120,21 +110,13 @@ class MetricTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: color.withValues(alpha: .25)),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color.lerp(t.colorScheme.surfaceContainerLow, color, .22)!,
-              Color.lerp(t.colorScheme.surfaceContainerLow, color, .05)!,
-            ],
-          ),
+          borderRadius: BorderRadius.circular(18),
+          color: color,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color, size: 22),
+            Icon(icon, color: onAccent, size: 22),
             const SizedBox(height: 10),
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -142,7 +124,8 @@ class MetricTile extends StatelessWidget {
                 value,
                 maxLines: 1,
                 style: t.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  color: onAccent,
+                  fontVariations: wide,
                 ),
               ),
             ),
@@ -151,7 +134,8 @@ class MetricTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: t.textTheme.bodySmall?.copyWith(
-                color: t.colorScheme.onSurfaceVariant,
+                color: onAccent,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -187,9 +171,9 @@ class TileGrid extends StatelessWidget {
   );
 }
 
-/// The main action on a screen, filled with the accent gradient.
-class GradientButton extends StatelessWidget {
-  const GradientButton({
+/// The main action on a screen, a solid block of the accent.
+class MainButton extends StatelessWidget {
+  const MainButton({
     super.key,
     required this.label,
     this.icon,
@@ -206,37 +190,32 @@ class GradientButton extends StatelessWidget {
     final on = onPressed != null;
     return Opacity(
       opacity: on ? 1 : .5,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: look.gradient,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            if (on)
-              BoxShadow(
-                color: look.accent.to.withValues(alpha: .35),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-          ],
-        ),
-        child: FilledButton.icon(
-          style: FilledButton.styleFrom(
-            backgroundColor: Colors.transparent,
-            disabledBackgroundColor: Colors.transparent,
-            foregroundColor: onAccent,
-            disabledForegroundColor: onAccent,
-            shadowColor: Colors.transparent,
-            minimumSize: const Size(48, 54),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
+      child: Bouncy(
+        scale: on ? .95 : 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: look.accent.color,
+            borderRadius: BorderRadius.circular(18),
           ),
-          onPressed: onPressed,
-          icon: icon == null ? null : Icon(icon),
-          label: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.transparent,
+              disabledBackgroundColor: Colors.transparent,
+              foregroundColor: onAccent,
+              disabledForegroundColor: onAccent,
+              shadowColor: Colors.transparent,
+              minimumSize: const Size(48, 54),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+            onPressed: onPressed,
+            icon: icon == null ? null : Icon(icon),
+            label: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
           ),
         ),
       ),
@@ -244,9 +223,9 @@ class GradientButton extends StatelessWidget {
   }
 }
 
-/// A thick rounded progress bar in the accent gradient.
-class GradientBar extends StatelessWidget {
-  const GradientBar(this.fraction, {super.key, this.height = 10, this.color});
+/// A thick rounded progress bar in the accent.
+class ProgressBar extends StatelessWidget {
+  const ProgressBar(this.fraction, {super.key, this.height = 10, this.color});
 
   final double fraction;
   final double height;
@@ -268,10 +247,7 @@ class GradientBar extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(height),
-                gradient: color == null
-                    ? LinearGradient(colors: [look.accent.from, look.accent.to])
-                    : null,
-                color: color,
+                color: color ?? look.accent.color,
               ),
               child: const SizedBox.expand(),
             ),
@@ -366,7 +342,7 @@ class PageList extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
     itemCount: children.length,
     separatorBuilder: (_, _) => const SizedBox(height: 12),
-    itemBuilder: (_, i) => children[i],
+    itemBuilder: (_, i) => Entrance(order: i, child: children[i]),
   );
 }
 

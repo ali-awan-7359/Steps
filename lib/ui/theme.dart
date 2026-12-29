@@ -1,42 +1,42 @@
 import 'package:material_ui/material_ui.dart';
 
-/// A pair of colours that runs through the ring, charts, buttons, widget and
-/// notification.
+/// The one colour that runs through the ring, charts, buttons, widget and
+/// notification. Always flat: the app uses no gradients.
 class Accent {
-  const Accent(this.name, this.from, this.to);
+  const Accent(this.name, this.color);
 
   final String name;
-  final Color from;
-  final Color to;
-
-  (int, int) get argb => (from.toARGB32(), to.toARGB32());
+  final Color color;
 }
 
 const accents = [
-  Accent('Aurora', Color(0xFF2EE6A8), Color(0xFF1FA2FF)),
-  Accent('Ocean', Color(0xFF3FE0FF), Color(0xFF4C6FFF)),
-  Accent('Berry', Color(0xFFFF6FB5), Color(0xFF9B6BFF)),
-  Accent('Sunset', Color(0xFFFFA64D), Color(0xFFFF4F7B)),
-  Accent('Gold', Color(0xFFFFE04D), Color(0xFFFF8A2E)),
-  Accent('Volt', Color(0xFFD4FF4A), Color(0xFF22D68C)),
+  Accent('Signal', Color(0xFFFF6B2C)),
+  Accent('Sky', Color(0xFF6DB7FF)),
+  Accent('Rose', Color(0xFFFF86A8)),
+  Accent('Lilac', Color(0xFFB7A2FF)),
+  Accent('Sun', Color(0xFFFFC933)),
+  Accent('Fern', Color(0xFF63CF8E)),
 ];
 
 Accent accentOf(int i) => accents[i % accents.length];
 
 /// Colours that always mean the same thing.
 abstract final class Hue {
-  static const distance = Color(0xFF3D9BFF);
-  static const energy = Color(0xFFFF7A3D);
-  static const time = Color(0xFF1FC98B);
-  static const water = Color(0xFF28B8FF);
-  static const sleep = Color(0xFF8C7BFF);
-  static const heart = Color(0xFFFF5470);
-  static const fast = Color(0xFFFFB02E);
-  static const mood = Color(0xFFFF7FBF);
+  static const distance = Color(0xFF6FAEFF);
+  static const energy = Color(0xFFFF7D6B);
+  static const time = Color(0xFF68CC97);
+  static const water = Color(0xFF5CC3F2);
+  static const sleep = Color(0xFFA594FF);
+  static const heart = Color(0xFFF56A93);
+  static const fast = Color(0xFFFFC145);
+  static const mood = Color(0xFFFFA0C5);
 }
 
-/// Text and icons on top of an accent gradient; readable on all of them.
-const onAccent = Color(0xFF0B0E1A);
+/// Text and icons on top of any [Accent] or [Hue]; readable on all of them.
+const onAccent = Color(0xFF161412);
+
+/// Wide, heavy lettering for titles and big numbers.
+const wide = [FontVariation('wdth', 118), FontVariation('wght', 800)];
 
 class Look extends ThemeExtension<Look> {
   const Look(this.accent, this.line);
@@ -47,12 +47,6 @@ class Look extends ThemeExtension<Look> {
   final Color line;
 
   static Look of(BuildContext context) => Theme.of(context).extension<Look>()!;
-
-  LinearGradient get gradient => LinearGradient(
-    colors: [accent.from, accent.to],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
 
   @override
   Look copyWith() => this;
@@ -65,48 +59,48 @@ ThemeData buildTheme(int index, Brightness brightness, {bool black = false}) {
   final accent = accentOf(index);
   final dark = brightness == Brightness.dark;
   final base = ColorScheme.fromSeed(
-    seedColor: accent.to,
+    seedColor: accent.color,
     brightness: brightness,
   );
   final background = !dark
-      ? const Color(0xFFF3F5FB)
+      ? const Color(0xFFF4F1EA)
       : black
       ? Colors.black
-      : const Color(0xFF090C17);
+      : const Color(0xFF131211);
   final card = !dark
       ? Colors.white
       : black
-      ? const Color(0xFF0E1019)
-      : const Color(0xFF141828);
+      ? const Color(0xFF141312)
+      : const Color(0xFF1F1D1B);
   final scheme = base.copyWith(
-    primary: dark ? accent.from : Color.lerp(accent.to, Colors.black, .42),
+    primary: dark ? accent.color : Color.lerp(accent.color, Colors.black, .42),
     onPrimary: dark ? onAccent : Colors.white,
     surface: background,
-    onSurface: dark ? const Color(0xFFF4F6FF) : const Color(0xFF12152A),
-    onSurfaceVariant: dark ? const Color(0xFFA4ABC6) : const Color(0xFF565D78),
+    onSurface: dark ? const Color(0xFFF7F3EC) : const Color(0xFF1B1917),
+    onSurfaceVariant: dark ? const Color(0xFFABA59C) : const Color(0xFF635D55),
     surfaceContainerLow: card,
     surfaceContainer: card,
-    surfaceContainerHigh: dark ? const Color(0xFF1B2033) : Colors.white,
+    surfaceContainerHigh: dark ? const Color(0xFF292623) : Colors.white,
     surfaceContainerHighest: dark
-        ? const Color(0xFF242A40)
-        : const Color(0xFFE3E7F3),
-    outlineVariant: dark ? const Color(0xFF2A3049) : const Color(0xFFDCE1EF),
+        ? const Color(0xFF35312D)
+        : const Color(0xFFE4DFD5),
+    outlineVariant: dark ? const Color(0xFF35312D) : const Color(0xFFDDD7CB),
     secondaryContainer: dark
-        ? Color.lerp(card, accent.from, .22)
-        : Color.lerp(Colors.white, accent.to, .2),
+        ? Color.lerp(card, accent.color, .22)
+        : Color.lerp(Colors.white, accent.color, .2),
     onSecondaryContainer: dark
-        ? accent.from
-        : Color.lerp(accent.to, Colors.black, .55),
+        ? accent.color
+        : Color.lerp(accent.color, Colors.black, .55),
   );
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
   const buttonText = TextStyle(
-    fontFamily: 'Outfit',
+    fontFamily: 'Archivo',
     fontSize: 16,
     fontWeight: FontWeight.w600,
   );
   return ThemeData(
     colorScheme: scheme,
-    fontFamily: 'Outfit',
+    fontFamily: 'Archivo',
     scaffoldBackgroundColor: background,
     extensions: [Look(accent, scheme.outlineVariant)],
     appBarTheme: AppBarTheme(
@@ -114,9 +108,9 @@ ThemeData buildTheme(int index, Brightness brightness, {bool black = false}) {
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
-        fontFamily: 'Outfit',
+        fontFamily: 'Archivo',
         fontSize: 26,
-        fontWeight: FontWeight.w700,
+        fontVariations: wide,
         color: scheme.onSurface,
       ),
     ),

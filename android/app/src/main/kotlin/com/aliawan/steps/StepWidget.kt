@@ -20,7 +20,7 @@ class StepWidget : AppWidgetProvider() {
 
         fun views(context: Context, s: TodayStats) =
             RemoteViews(context.packageName, R.layout.step_widget).apply {
-                setImageViewBitmap(R.id.ring, StatArt.ring(240, s.fraction, s.from, s.to))
+                setImageViewBitmap(R.id.ring, StatArt.ring(240, s.fraction, s.accent))
                 setTextViewText(R.id.percent, s.percent)
                 setTextViewText(R.id.steps, StepService.format(s.steps))
                 setTextViewText(R.id.status, s.status)

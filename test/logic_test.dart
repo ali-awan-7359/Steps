@@ -1,11 +1,18 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:steps/data/models.dart';
 import 'package:steps/logic/coach.dart';
 import 'package:steps/logic/dates.dart';
 import 'package:steps/logic/history.dart';
+import 'package:steps/logic/import_steps.dart';
+import 'package:steps/logic/journeys.dart';
 import 'package:steps/logic/metrics.dart';
 import 'package:steps/logic/plans.dart';
 import 'package:steps/logic/quests.dart';
+import 'package:steps/logic/recommend.dart';
 import 'package:steps/logic/route_recorder.dart';
 import 'package:steps/services/updater.dart';
 import 'package:steps/ui/widgets/bar_chart.dart';
@@ -120,6 +127,125 @@ void main() {
       expect(r.today, hasLength(16));
       expect(paceReport(historyOf(today, [5]), now), isNull);
     });
+  });
+
+  group('recommended goal', () {
+    GoalAdvice advice(double cm, double kg, Activity a) =>
+        recommendGoal(BodyMetrics(heightCm: cm, weightKg: kg), a);
+
+    test('fits height, weight and activity', () {
+      expect(advice(175, 70, Activity.light).steps, 7000);
+      expect(
+        advice(155, 55, Activity.light).steps,
+        greaterThan(advice(190, 80, Activity.light).steps),
+      );
+      expect(
+        advice(175, 100, Activity.light).steps,
+        lessThan(advice(175, 70, Activity.light).steps),
+      );
+      expect(advice(175, 100, Activity.light).gentle, isTrue);
+      var last = 0;
+      for (final a in Activity.values) {
+        expect(advice(175, 70, a).steps, greaterThan(last));
+        last = advice(175, 70, a).steps;
+      }
+    });
+
+    test('stays sensible for every body', () {
+      for (var cm = 100.0; cm <= 240; cm += 10) {
+        for (var kg = 25.0; kg <= 275; kg += 25) {
+          for (final a in Activity.values) {
+            expect(advice(cm, kg, a).steps, inInclusiveRange(4000, 13000));
+          }
+        }
+      }
+    });
+  });
+
+  group('import', () {
+    final now = DateTime(2026, 12, 29, 15);
+    Map<DateTime, int> read(String csv) =>
+        readStepsFile(Uint8List.fromList(utf8.encode(csv)), now: now);
+
+    test('reads our own export', () {
+      expect(read('date,steps,goal\n2026-12-27,8576,8000\n'), {
+        DateTime(2026, 12, 27): 8576,
+      });
+    });
+
+    test('adds up parts of a day, but not repeats', () {
+      expect(
+        read(
+          'Start time;Steps\n2026-12-27 08:00;1.200\n'
+          '2026-12-27 09:00;300\n2026-12-27 09:00;300\n',
+        ),
+        {DateTime(2026, 12, 27): 1500},
+      );
+    });
+
+    test('works out the order of day and month', () {
+      expect(read('Date,Steps\n12/27/2026,"8,576"\n').keys, [
+        DateTime(2026, 12, 27),
+      ]);
+      expect(read('Date,Steps\n27/12/2026,8576\n').keys, [
+        DateTime(2026, 12, 27),
+      ]);
+      expect(
+        read('Date,Steps\n03/04/2026,1\n03/05/2026,2\n03/06/2026,3\n').keys,
+        [for (var d = 4; d < 7; d++) DateTime(2026, 3, d)],
+      );
+      expect(read('Day,Steps\n"Sun, Dec 27, 2026",70\n').keys, [
+        DateTime(2026, 12, 27),
+      ]);
+    });
+
+    test('reads a Samsung Health zip and ignores its other files', () {
+      final day = DateTime.utc(2026, 12, 27).millisecondsSinceEpoch;
+      final zip = Archive();
+      void file(String name, String text) =>
+          zip.addFile(ArchiveFile.string(name, text));
+      file(
+        'com.samsung.shealth.step_daily_trend.20261229.csv',
+        'com.samsung.shealth.step_daily_trend,6312001,3\n'
+            'source_type,count,day_time\n0,4000,$day,\n-2,9000,$day,\n',
+      );
+      file('com.samsung.shealth.exercise.csv', 'count,start_time\n5,$day\n');
+      file('a.json', '{}');
+      file('b.json', '{}');
+      expect(
+        readStepsFile(Uint8List.fromList(ZipEncoder().encode(zip)), now: now),
+        {DateTime(2026, 12, 27): 9000},
+      );
+    });
+
+    test('refuses files without steps', () {
+      expect(() => read('name,age\nA,3\n'), throwsFormatException);
+      expect(() => read('Date,Steps\n2030-01-01,5\n'), throwsFormatException);
+    });
+
+    test('tops days up once and leaves today alone', () {
+      final h = StepHistory();
+      final day = DateTime(2026, 12, 27);
+      h.merge([HourStat(DateTime(2026, 12, 27, 9), 1000, 1)]);
+      final days = {day: 7001, dayOf(now): 5000, DateTime(2026, 12, 26): 13};
+      h.merge(hoursToAdd(h, days, now));
+      expect(h.day(day).steps, 7001);
+      expect(h.day(DateTime(2026, 12, 26)).steps, 13);
+      expect(h.day(now).steps, 0);
+      expect(hoursToAdd(h, days, now), isEmpty);
+    });
+  });
+
+  test('journeys run from start to finish', () {
+    for (final j in Journey.all) {
+      expect(j.stops.first.km, 0, reason: j.id);
+      expect(j.stops.last.km, j.km, reason: j.id);
+      for (var i = 1; i < j.stops.length; i++) {
+        expect(j.stops[i].km, greaterThan(j.stops[i - 1].km), reason: j.id);
+      }
+      expect(j.nextAfter(0), j.stops[1]);
+      expect(j.nextAfter(j.km), isNull);
+    }
   });
 
   group('quests and levels', () {

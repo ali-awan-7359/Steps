@@ -9,11 +9,19 @@ import 'package:steps/data/database.dart';
 import 'package:steps/data/models.dart';
 import 'package:steps/logic/dates.dart';
 import 'package:steps/logic/coach.dart';
+import 'package:steps/logic/metrics.dart';
 import 'package:steps/logic/plans.dart';
+import 'package:steps/logic/recommend.dart';
 import 'package:steps/main.dart';
 import 'package:steps/services/backup.dart';
 import 'package:steps/services/health_link.dart';
 import 'package:steps/services/workout_tracker.dart';
+import 'package:steps/ui/theme.dart';
+import 'package:steps/ui/widgets/touch.dart';
+
+import 'package:steps/logic/journeys.dart';
+import 'package:steps/ui/screens/journeys.dart';
+import 'package:steps/ui/widgets/journey_scene.dart';
 
 import 'fakes.dart';
 
@@ -206,6 +214,62 @@ void main() {
     expect(health.written.every((h) => h.steps == 300), isTrue);
   });
 
+  test('older health history is fetched once, when allowed', () async {
+    health.history = true;
+    await app.linkHealth();
+    expect(health.from!.year, DateTime.now().year - 5);
+    await app.syncHealth();
+    expect(DateTime.now().difference(health.from!).inDays, lessThan(31));
+  });
+
+  test('the cloud backup is written, reports failure and restores', () async {
+    final cloud = FakeCloud();
+    final a = AppState(app.db, source, FakeReminders(), health, cloud);
+    await a.load();
+    await a.set('onboarded', '1');
+    final yesterday = addDays(dayOf(DateTime.now()), -1);
+    expect(await a.importDays({yesterday: 6000}), 6000);
+    expect(await a.linkCloud(), isTrue);
+    expect(a.cloudPlace, 'Google Drive');
+    expect(a.cloudFailed, isFalse);
+    final file = cloud.files.values.single;
+
+    cloud.broken = true;
+    await a.backUpToCloud();
+    expect(a.cloudFailed, isTrue);
+
+    await a.deleteEverything();
+    await a.restore(file);
+    expect(a.history.day(yesterday).steps, 6000);
+    // The place is this phone's own, so a restored backup does not carry it.
+    expect(a.cloudPlace, isNull);
+  });
+
+  testWidgets('a journey opens, turns and starts', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final j in Journey.all) {
+      await app.set('journey', null);
+      await tester.pumpWidget(
+        AppScope(
+          state: app,
+          child: MaterialApp(
+            theme: buildTheme(0, Brightness.dark),
+            home: JourneyScreen(j, key: ValueKey(j.id)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(JourneyScene), const Offset(90, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start this journey'));
+      await tester.pumpAndSettle();
+      expect(app.journey, j);
+      expect(find.textContaining('Next: '), findsOneWidget);
+    }
+  });
+
   test('a plan moves on when its session is finished', () async {
     final plan = TrainingPlan.all.first;
     await app.startPlan(plan);
@@ -283,17 +347,87 @@ void main() {
     });
   }
 
-  testWidgets('onboarding saves the profile and opens the app', (tester) async {
-    tester.view.physicalSize = const Size(412, 1400);
+  testWidgets('setup recommends a goal and opens the app', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       StepsApp(app: app, tracker: WorkoutTracker(app), updater: FakeUpdater()),
     );
-    await tester.tap(find.text('Start counting'));
+    Future<void> next(String label) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await next('Let’s go');
+    await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
+    expect(find.text('171 cm'), findsOneWidget);
+    await next('Next');
+    await next('Next');
+    await tester.ensureVisible(find.text('Active'));
+    await next('Active');
+    await next('Next');
+    final advice = recommendGoal(
+      const BodyMetrics(heightCm: 171, weightKg: 70),
+      Activity.active,
+    ).steps;
+    expect(find.text(fmtInt(advice)), findsOneWidget);
+    await next('Start counting');
     expect(find.text('Today'), findsOneWidget);
     expect(app.onboarded, isTrue);
-    expect(app.weightKg, 70);
+    expect(app.heightCm, 171);
+    expect(app.history.goalOn(DateTime.now()), advice);
+  });
+
+  testWidgets('the ruler snaps to a mark after a fling', (tester) async {
+    double? value;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(0, Brightness.dark),
+        home: Scaffold(
+          body: Ruler(
+            value: 70,
+            min: 25,
+            max: 275,
+            step: .5,
+            format: (v) => v.toStringAsFixed(1),
+            onChanged: (v) => value = v,
+          ),
+        ),
+      ),
+    );
+    await tester.fling(find.byType(ListView), const Offset(-150, 0), 900);
+    await tester.pumpAndSettle();
+    expect(value, greaterThan(75));
+    final pixels = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .pixels;
+    expect((pixels / 13 - (pixels / 13).round()).abs(), lessThan(.05));
+    expect(find.text(value!.toStringAsFixed(1)), findsOneWidget);
+  });
+
+  testWidgets('finish needs a full hold', (tester) async {
+    var done = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(0, Brightness.dark),
+        home: Scaffold(
+          body: HoldButton(label: 'Finish', onDone: () => done++),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(HoldButton));
+    await tester.pumpAndSettle();
+    expect(done, 0);
+    final hold = await tester.startGesture(
+      tester.getCenter(find.byType(HoldButton)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await hold.up();
+    await tester.pumpAndSettle();
+    expect(done, 1);
   });
 }

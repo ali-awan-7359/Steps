@@ -43,7 +43,7 @@ class _ShareScreenState extends State<ShareScreen> {
     body: PageList(
       children: [
         RepaintBoundary(key: _card, child: const DayCard()),
-        GradientButton(
+        MainButton(
           label: 'Share picture',
           icon: Icons.ios_share,
           onPressed: _share,
@@ -63,19 +63,19 @@ class DayCard extends StatelessWidget {
     final day = app.history.day(now);
     final goal = app.history.goalOn(now);
     final accent = Look.of(context).accent;
-    const white = Colors.white;
+    const ink = onAccent;
     Widget stat(String v, String l) => Expanded(
       child: Column(
         children: [
           Text(
             v,
             style: const TextStyle(
-              color: white,
+              color: ink,
               fontSize: 22,
               fontWeight: FontWeight.w700,
             ),
           ),
-          Text(l, style: const TextStyle(color: Colors.white70)),
+          Text(l, style: const TextStyle(color: ink)),
         ],
       ),
     );
@@ -83,24 +83,15 @@ class DayCard extends StatelessWidget {
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.lerp(const Color(0xFF0B0F1E), accent.from, .28)!,
-            const Color(0xFF0B0F1E),
-            Color.lerp(const Color(0xFF0B0F1E), accent.to, .4)!,
-          ],
-        ),
+        color: accent.color,
       ),
       child: Column(
         spacing: 22,
         children: [
-          Text(
-            shortDay(now),
-            style: const TextStyle(color: Colors.white70, fontSize: 18),
-          ),
+          Text(shortDay(now), style: const TextStyle(color: ink, fontSize: 18)),
           ProgressRing(
+            color: ink,
+            track: ink.withValues(alpha: .18),
             fraction: day.steps / goal,
             size: 220,
             child: Column(
@@ -108,15 +99,12 @@ class DayCard extends StatelessWidget {
                 Text(
                   fmtInt(day.steps),
                   style: const TextStyle(
-                    color: white,
+                    color: ink,
                     fontSize: 48,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const Text(
-                  'steps',
-                  style: TextStyle(color: Colors.white70, fontSize: 18),
-                ),
+                const Text('steps', style: TextStyle(color: ink, fontSize: 18)),
               ],
             ),
           ),

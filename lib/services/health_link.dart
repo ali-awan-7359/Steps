@@ -28,6 +28,10 @@ class HealthLink {
   Future<bool> connect() async =>
       (await _channel.invokeMethod<int>('request') ?? 0) > 0;
 
+  /// Whether data from more than 30 days back may be read.
+  Future<bool> hasHistory() async =>
+      await _channel.invokeMethod<bool>('history') ?? false;
+
   Future<HealthData> read({
     required DateTime from,
     required DateTime stepsBefore,

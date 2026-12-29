@@ -95,27 +95,3 @@ List<Achievement> achievements({
       Achievement(BadgeKind.level, t, 'Reach level $n', level + .0, n + .0),
   ];
 }
-
-/// A real route walked virtually with everyday steps. Lengths are approximate.
-class Journey {
-  const Journey(this.id, this.name, this.detail, this.km);
-
-  final String id;
-  final String name;
-  final String detail;
-  final double km;
-
-  static const all = [
-    Journey('marathon', 'A marathon', 'The classic 42.2 km', 42.2),
-    Journey('hadrian', "Hadrian's Wall Path", 'Coast to coast, England', 135),
-    Journey('camino', 'Camino Francés', 'The Pyrenees to Santiago', 780),
-    Journey(
-      'britain',
-      "Land's End to John o' Groats",
-      'Britain, end to end',
-      1407,
-    ),
-    Journey('pct', 'Pacific Crest Trail', 'Mexico to Canada', 4270),
-    Journey('moon', 'Around the Moon', 'One lunar equator', 10921),
-  ];
-}

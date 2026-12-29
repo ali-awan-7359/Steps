@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -8,13 +7,16 @@ import '../../app_state.dart';
 import '../../logic/dates.dart';
 import '../../logic/metrics.dart';
 import '../../services/backup.dart';
-import '../../services/health_link.dart';
 import '../../services/reminders.dart';
 import '../../services/updater.dart';
 import '../../services/workout_tracker.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/restore.dart';
+import '../widgets/touch.dart';
 import '../widgets/update_card.dart';
+import 'import.dart';
+import 'onboarding.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
@@ -36,13 +38,15 @@ class SettingsScreen extends StatelessWidget {
           if (updater.supported) UpdateCard(updater),
           _look(context, app),
           _profile(context, app),
-          if (updater.supported) const _HealthPanel(),
+          if (updater.supported) const HealthPanel(),
           _reminders(context, app),
+          if (app.cloud.supported) const _CloudPanel(),
           _data(context, app),
           const Note(
-            'Your data stays on this phone. The app has no account, no ads and '
-            'no tracking. It goes online only to load OpenStreetMap maps when '
-            'you view a route, and to ask GitHub for new versions.',
+            'Your data stays on this phone, unless you turn on a backup or '
+            'Health Connect. The app has no account, no ads and no tracking. It '
+            'goes online only to load OpenStreetMap maps when you view a route, '
+            'and to ask GitHub for new versions.',
           ),
         ],
       ),
@@ -58,27 +62,57 @@ class SettingsScreen extends StatelessWidget {
       child: Column(
         children: [
           _Row('Daily goal', '${fmtInt(goal)} steps', () async {
-            final v = await askNumber(
+            final advice = app.goalAdvice.steps;
+            final v = await pickValue(
               context,
               title: 'Daily step goal',
-              min: 500,
-              max: 100000,
-              initial: goal + .0,
+              value: goal.toDouble(),
+              min: 1000,
+              max: 40000,
+              step: 250,
+              major: 8,
+              format: (v) => fmtInt(v.round()),
+              markLabel: fmtCompact,
+              suggestion: ('Recommended: ${fmtInt(advice)}', advice.toDouble()),
               help: 'Applies from today. Earlier days keep their goal.',
             );
             if (v != null) await app.setGoal(v.round());
           }),
-          _Row('Height', '${app.heightCm.round()} cm', () async {
-            final v = await askNumber(
+          _Row(
+            'Find my goal again',
+            'Answer the setup questions once more',
+            () => Navigator.push(
               context,
-              title: 'Height',
-              min: 80,
-              max: 250,
-              initial: app.heightCm,
-              unit: 'cm',
-            );
-            if (v != null) await app.set('height_cm', '$v');
-          }),
+              MaterialPageRoute<void>(
+                builder: (c) =>
+                    OnboardingScreen(onDone: () => Navigator.pop(c)),
+              ),
+            ),
+          ),
+          _Row(
+            'Height',
+            units.imperial
+                ? HeightRuler.feet(app.heightCm / 2.54)
+                : '${app.heightCm.round()} cm',
+            () async {
+              final v = await pickValue(
+                context,
+                title: 'Height',
+                value: units.imperial ? app.heightCm / 2.54 : app.heightCm,
+                min: units.imperial ? 40 : 100,
+                max: units.imperial ? 96 : 240,
+                step: 1,
+                major: units.imperial ? 6 : 10,
+                format: units.imperial
+                    ? HeightRuler.feet
+                    : (v) => '${v.round()} cm',
+                markLabel: units.imperial ? HeightRuler.feet : null,
+              );
+              if (v != null) {
+                await app.set('height_cm', '${units.imperial ? v * 2.54 : v}');
+              }
+            },
+          ),
           _Row(
             'Step length',
             app.strideCm == null
@@ -102,24 +136,26 @@ class SettingsScreen extends StatelessWidget {
             },
           ),
           _Row('Water goal', '${fmtInt(app.waterGoal)} ml', () async {
-            final v = await askNumber(
+            final v = await pickValue(
               context,
-              title: 'Daily water goal',
-              min: 250,
-              max: 10000,
-              initial: app.waterGoal + .0,
-              unit: 'ml',
+              title: 'Water goal',
+              value: app.waterGoal.toDouble(),
+              min: 500,
+              max: 6000,
+              step: 50,
+              format: (v) => '${fmtInt(v.round())} ml',
             );
             if (v != null) await app.set('water_goal', '${v.round()}');
           }),
-          _Row('Cup size', '${app.cupMl} ml', () async {
-            final v = await askNumber(
+          _Row('Cup size', '${fmtInt(app.cupMl)} ml', () async {
+            final v = await pickValue(
               context,
               title: 'Cup size',
-              min: 10,
-              max: 2000,
-              initial: app.cupMl + .0,
-              unit: 'ml',
+              value: app.cupMl.toDouble(),
+              min: 50,
+              max: 1000,
+              step: 10,
+              format: (v) => '${fmtInt(v.round())} ml',
             );
             if (v != null) await app.set('cup_ml', '${v.round()}');
           }),
@@ -228,7 +264,7 @@ class SettingsScreen extends StatelessWidget {
                     height: 42,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: [a.from, a.to]),
+                      color: a.color,
                     ),
                     child: app.accent == i
                         ? const Icon(Icons.check, color: onAccent)
@@ -272,31 +308,19 @@ class SettingsScreen extends StatelessWidget {
               'application/json',
             );
           }),
-          _Row('Restore a backup', '', () async {
-            if (busy()) return;
-            final file = await openFile();
-            if (file == null || !context.mounted) return;
-            if (!await confirm(
-              context,
-              title: 'Replace all data?',
-              body:
-                  'Everything in the app is replaced by the backup. Steps your '
-                  'phone still remembers are added back.',
-              action: 'Replace',
-            )) {
-              return;
-            }
-            String message;
-            try {
-              await app.restore(await file.readAsString());
-              message = 'Backup restored.';
-            } on FormatException catch (e) {
-              message = e.message;
-            } on Object {
-              message = 'The backup could not be read. Nothing was changed.';
-            }
-            if (context.mounted) toast(context, message);
+          _Row('Restore a backup', 'From this phone or Google Drive', () async {
+            if (!busy()) await restoreBackup(context, app);
           }),
+          _Row(
+            'Import from another app',
+            'Health Connect, CSV files or by hand',
+            () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => ImportScreen(healthConnect: updater.supported),
+              ),
+            ),
+          ),
           _Row('Export days as CSV', '', () async {
             await share(
               dailyCsv(app.history, app.body, DateTime.now()),
@@ -323,71 +347,6 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// Samsung Health and others, through Health Connect.
-class _HealthPanel extends StatefulWidget {
-  const _HealthPanel();
-
-  @override
-  State<_HealthPanel> createState() => _HealthPanelState();
-}
-
-class _HealthPanelState extends State<_HealthPanel> {
-  bool _busy = false;
-
-  Future<void> _connect(AppState app) async {
-    setState(() => _busy = true);
-    String message;
-    try {
-      message = switch (await app.health.status()) {
-        HealthStatus.ready =>
-          await app.linkHealth()
-              ? 'Connected. Your history has been filled in.'
-              : 'Nothing was allowed, so nothing is shared.',
-        HealthStatus.update => 'Update Health Connect in the Play Store first.',
-        HealthStatus.missing =>
-          'Install Health Connect from the Play Store first.',
-      };
-    } on Exception {
-      message = 'Health Connect did not respond. Try again.';
-    }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    toast(context, message);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    return Panel(
-      title: 'Samsung Health and others',
-      icon: Icons.sync,
-      color: Hue.heart,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
-          Text(
-            app.healthLinked
-                ? 'Connected through Health Connect. In Samsung Health, open '
-                      'Settings, Health Connect and allow it to share too.'
-                : 'Fill in up to 30 days of steps, weight and sleep from before '
-                      'you installed this app, and share what you record here.',
-          ),
-          FilledButton.tonal(
-            onPressed: _busy ? null : () => _connect(app),
-            child: Text(app.healthLinked ? 'Sync now' : 'Connect'),
-          ),
-          if (app.healthLinked)
-            TextButton(
-              onPressed: () => app.set('health', null),
-              child: const Text('Stop syncing'),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _Row extends StatelessWidget {
   const _Row(this.title, this.value, this.onTap);
 
@@ -403,4 +362,81 @@ class _Row extends StatelessWidget {
     trailing: const Icon(Icons.chevron_right),
     onTap: onTap,
   );
+}
+
+/// A backup file in the user's own Google Drive, refreshed every day.
+class _CloudPanel extends StatefulWidget {
+  const _CloudPanel();
+
+  @override
+  State<_CloudPanel> createState() => _CloudPanelState();
+}
+
+class _CloudPanelState extends State<_CloudPanel> {
+  bool _busy = false;
+
+  Future<void> _run(Future<String?> Function() work) async {
+    setState(() => _busy = true);
+    final message = await work();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (message != null) toast(context, message);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final at = app.cloudAt;
+    final on = app.cloudPlace != null;
+    return Panel(
+      title: 'Google Drive backup',
+      icon: Icons.cloud_upload,
+      color: Hue.water,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Text(
+            !on
+                ? 'Keep a copy in your own Google account, refreshed daily when '
+                      'you open the app. In the next screen, open the menu, '
+                      'choose Drive, then Save.'
+                : [
+                    'Backing up to ${app.cloudPlace}.',
+                    at == null
+                        ? 'No backup has been made yet.'
+                        : 'Last backup: ${shortDay(at)}, '
+                              '${TimeOfDay.fromDateTime(at).format(context)}.',
+                    if (app.cloudFailed)
+                      'The latest try failed. If it keeps failing, turn this '
+                          'off and choose the place again.',
+                  ].join(' '),
+          ),
+          FilledButton.tonal(
+            onPressed: _busy
+                ? null
+                : () => _run(() async {
+                    if (!on && !await app.linkCloud()) return null;
+                    if (on) await app.backUpToCloud();
+                    return app.cloudFailed
+                        ? 'The backup failed. Try again later.'
+                        : 'Backup saved.';
+                  }),
+            child: Text(
+              _busy
+                  ? 'Working…'
+                  : on
+                  ? 'Back up now'
+                  : 'Set up',
+            ),
+          ),
+          if (on)
+            TextButton(
+              onPressed: _busy ? null : app.unlinkCloud,
+              child: const Text('Turn off'),
+            ),
+        ],
+      ),
+    );
+  }
 }
