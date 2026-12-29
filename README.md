@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/ali-awan-7359/Steps/releases/latest"><img src="docs/media/banner.png" alt="Steps, the step counter with nothing behind a paywall" width="100%"></a>
+  <a href="https://github.com/ali-awan-7359/Steps/releases/latest"><img src="docs/pictures/banner.png" alt="Steps, the step counter with nothing behind a paywall" width="100%"></a>
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@ A free step counter and walking companion for Android and iPhone. **No ads, no
 account, no subscription.** What other pedometers charge for is simply included.
 
 <p align="center">
-  <img src="docs/media/teaser.gif" alt="The app in motion: the step dial, reaching a goal, and flying along the route to K2" width="760">
+  <img src="docs/pictures/step-dial.gif" alt="The app in motion: the step dial, reaching a goal, and flying along the route to K2" width="760">
 </p>
 
 ## Walk somewhere famous
@@ -33,24 +33,24 @@ every step you take moves you on.
 | | Hadrian’s Wall Path, 135 km | Around the Moon, 10,921 km |
 
 <p align="center">
-  <img src="docs/media/journey-k2.png" alt="Flying up the Baltoro Glacier to Concordia on the way to K2" width="260">
+  <img src="docs/pictures/journey-k2.png" alt="Flying up the Baltoro Glacier to Concordia on the way to K2" width="260">
   &nbsp;&nbsp;
-  <img src="docs/media/journey-moon.png" alt="The route around the Moon" width="260">
+  <img src="docs/pictures/journey-moon.png" alt="The route around the Moon" width="260">
   &nbsp;&nbsp;
-  <img src="docs/media/journey-tongariro.png" alt="The Tongariro Crossing over its volcanoes" width="260">
+  <img src="docs/pictures/journey-tongariro.png" alt="The Tongariro Crossing over its volcanoes" width="260">
 </p>
 
 ## A look around
 
 | Today | Reports | Train | Wellbeing | You |
 |:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/media/today.png" alt="Today screen" width="170"> | <img src="docs/media/reports.png" alt="Reports screen" width="170"> | <img src="docs/media/train.png" alt="Train screen" width="170"> | <img src="docs/media/wellbeing.png" alt="Wellbeing screen" width="170"> | <img src="docs/media/you.png" alt="You screen" width="170"> |
+| <img src="docs/pictures/today.png" alt="Today screen" width="170"> | <img src="docs/pictures/reports.png" alt="Reports screen" width="170"> | <img src="docs/pictures/train.png" alt="Train screen" width="170"> | <img src="docs/pictures/wellbeing.png" alt="Wellbeing screen" width="170"> | <img src="docs/pictures/you.png" alt="You screen" width="170"> |
 
 And in the notification shade, your whole day at a glance, with a button to add a
 glass of water without opening the app:
 
 <p align="center">
-  <img src="docs/media/notification.png" alt="Notification with the goal ring, distance, calories, active time and steps by hour" width="480">
+  <img src="docs/pictures/notification.png" alt="Notification with the goal ring, distance, calories, active time and steps by hour" width="480">
 </p>
 
 <sub>Pictures are drawn by the app itself with made-up data.</sub>
