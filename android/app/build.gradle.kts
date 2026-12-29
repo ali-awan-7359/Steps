@@ -14,7 +14,8 @@ val releaseKey = Properties().apply {
 
 android {
     namespace = "com.aliawan.steps"
-    compileSdk = flutter.compileSdkVersion
+    // Required by flutter_local_notifications; Flutter itself still defaults to 36.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
