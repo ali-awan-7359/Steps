@@ -13,6 +13,7 @@ import '../../services/workout_tracker.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/restore.dart';
+import '../widgets/support.dart';
 import '../widgets/touch.dart';
 import '../widgets/update_card.dart';
 import 'import.dart';
@@ -42,6 +43,7 @@ class SettingsScreen extends StatelessWidget {
           _reminders(context, app),
           if (app.cloud.supported) const _CloudPanel(),
           _data(context, app),
+          if (supportUrl.isNotEmpty) const SupportPanel(),
           const Note(
             'Your data stays on this phone, unless you turn on a backup or '
             'Health Connect. The app has no account, no ads and no tracking. It '

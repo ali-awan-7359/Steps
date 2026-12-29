@@ -12,6 +12,7 @@ import '../widgets/bar_chart.dart';
 import '../widgets/common.dart';
 import '../widgets/pace_chart.dart';
 import '../widgets/progress_ring.dart';
+import '../widgets/support.dart';
 import '../widgets/touch.dart';
 import '../widgets/update_card.dart';
 import 'journeys.dart';
@@ -194,6 +195,8 @@ class TodayScreen extends StatelessWidget {
                   ],
                 ),
               ),
+            if (supportUrl.isNotEmpty && app.askSupport(DateTime.now()))
+              const SupportCard(),
           ],
         ),
       ),

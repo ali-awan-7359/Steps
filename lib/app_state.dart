@@ -172,6 +172,17 @@ class AppState extends ChangeNotifier {
       ? 0
       : body.distanceM(history.stepsSince(journeyStart!)) / 1000;
 
+  /// True once, from a week after the first start until the user has answered.
+  bool askSupport(DateTime now) {
+    final since = int.tryParse(_settings['first_start'] ?? '');
+    return onboarded &&
+        since != null &&
+        _settings['support_asked'] != '1' &&
+        now.difference(DateTime.fromMillisecondsSinceEpoch(since)).inDays >= 7;
+  }
+
+  Future<void> supportAsked() => set('support_asked', '1');
+
   Future<void> set(String key, String? value) async {
     if (value == null) {
       _settings.remove(key);
@@ -232,6 +243,9 @@ class AppState extends ChangeNotifier {
     await _reward();
     await _schedule();
     final now = DateTime.now();
+    if (_settings['first_start'] == null) {
+      await set('first_start', '${now.millisecondsSinceEpoch}');
+    }
     if (now.difference(_healthAt).inMinutes >= 30) {
       await syncHealth();
     }

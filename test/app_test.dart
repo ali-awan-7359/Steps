@@ -22,6 +22,7 @@ import 'package:steps/ui/widgets/touch.dart';
 import 'package:steps/logic/journeys.dart';
 import 'package:steps/ui/screens/journeys.dart';
 import 'package:steps/ui/widgets/journey_scene.dart';
+import 'package:steps/ui/widgets/support.dart';
 
 import 'fakes.dart';
 
@@ -243,6 +244,27 @@ void main() {
     expect(a.history.day(yesterday).steps, 6000);
     // The place is this phone's own, so a restored backup does not carry it.
     expect(a.cloudPlace, isNull);
+  });
+
+  testWidgets('tips are asked for once, after a week', (tester) async {
+    final now = DateTime.now();
+    await app.set('onboarded', '1');
+    await app.resume();
+    expect(app.askSupport(now), isFalse);
+    expect(app.askSupport(now.add(const Duration(days: 8))), isTrue);
+
+    await tester.pumpWidget(
+      AppScope(
+        state: app,
+        child: MaterialApp(
+          theme: buildTheme(0, Brightness.dark),
+          home: const Scaffold(body: SupportCard(url: 'https://example.com')),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Do not show again'));
+    await tester.pumpAndSettle();
+    expect(app.askSupport(now.add(const Duration(days: 8))), isFalse);
   });
 
   testWidgets('a journey opens, turns and starts', (tester) async {
