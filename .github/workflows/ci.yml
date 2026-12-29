@@ -33,7 +33,7 @@ jobs:
           git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter build apk --release --target-platform android-arm64
-      - run: ./gradlew :app:testReleaseUnitTest
+      - run: ./gradlew :app:testDebugUnitTest
         working-directory: android
 
   ios:
