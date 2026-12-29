@@ -41,11 +41,20 @@ class _BouncyState extends State<Bouncy> {
   );
 }
 
-/// Slides and fades in; later [order]s start a little later.
+/// Slides and fades in once; later [order]s start a little later. In a list it
+/// is kept when scrolled away, so nothing inside starts over on its return.
 class Entrance extends StatefulWidget {
-  const Entrance({super.key, this.order = 0, required this.child});
+  const Entrance({
+    super.key,
+    this.order = 0,
+    this.play = true,
+    required this.child,
+  });
 
   final int order;
+
+  /// Whether to move at all; only looked at when first shown.
+  final bool play;
   final Widget child;
 
   @override
@@ -53,7 +62,10 @@ class Entrance extends StatefulWidget {
 }
 
 class _EntranceState extends State<Entrance>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
   late final _run = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 420),
@@ -64,6 +76,10 @@ class _EntranceState extends State<Entrance>
   @override
   void initState() {
     super.initState();
+    if (!widget.play) {
+      _run.value = 1;
+      return;
+    }
     _wait = Timer(
       Duration(milliseconds: 45 * widget.order.clamp(0, 8)),
       _run.forward,
@@ -79,19 +95,22 @@ class _EntranceState extends State<Entrance>
   }
 
   @override
-  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
-      ? widget.child
-      : FadeTransition(
-          opacity: _curve,
-          child: AnimatedBuilder(
-            animation: _curve,
-            builder: (_, child) => Transform.translate(
-              offset: Offset(0, 28 * (1 - _curve.value)),
-              child: child,
+  Widget build(BuildContext context) {
+    super.build(context);
+    return MediaQuery.disableAnimationsOf(context)
+        ? widget.child
+        : FadeTransition(
+            opacity: _curve,
+            child: AnimatedBuilder(
+              animation: _curve,
+              builder: (_, child) => Transform.translate(
+                offset: Offset(0, 28 * (1 - _curve.value)),
+                child: child,
+              ),
+              child: widget.child,
             ),
-            child: widget.child,
-          ),
-        );
+          );
+  }
 }
 
 /// Has to be held until it fills up, so it cannot be pressed by accident. With a

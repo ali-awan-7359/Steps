@@ -331,11 +331,26 @@ class StatRow extends StatelessWidget {
   );
 }
 
-/// A padded scrolling page with even gaps between its children.
-class PageList extends StatelessWidget {
+/// A padded scrolling page with even gaps between its children. They slide in
+/// when the page opens, never while it scrolls.
+class PageList extends StatefulWidget {
   const PageList({super.key, required this.children});
 
   final List<Widget> children;
+
+  @override
+  State<PageList> createState() => _PageListState();
+}
+
+class _PageListState extends State<PageList> {
+  bool _opening = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // Cards made from the second frame on were scrolled to.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _opening = false);
+  }
 
   @override
   Widget build(BuildContext context) => ListView.separated(
@@ -345,9 +360,10 @@ class PageList extends StatelessWidget {
       16,
       24 + MediaQuery.paddingOf(context).bottom,
     ),
-    itemCount: children.length,
+    itemCount: widget.children.length,
     separatorBuilder: (_, _) => const SizedBox(height: 12),
-    itemBuilder: (_, i) => Entrance(order: i, child: children[i]),
+    itemBuilder: (_, i) =>
+        Entrance(order: i, play: _opening, child: widget.children[i]),
   );
 }
 

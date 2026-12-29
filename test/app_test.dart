@@ -23,6 +23,7 @@ import 'package:steps/logic/journey_map.dart';
 import 'package:steps/logic/journeys.dart';
 import 'package:steps/logic/win.dart';
 import 'package:steps/ui/widgets/celebrate.dart';
+import 'package:steps/ui/widgets/common.dart';
 import 'package:steps/ui/screens/journeys.dart';
 import 'package:steps/ui/widgets/edit_steps.dart';
 import 'package:steps/ui/widgets/journey_scene.dart';
@@ -411,6 +412,57 @@ void main() {
         expect(y.abs(), lessThan(m.high), reason: j.id);
       }
     }
+  });
+
+  testWidgets('cards move only with the page in a fast scroll', (tester) async {
+    tester.view.physicalSize = const Size(412, 892);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await app.set('onboarded', '1');
+    app.celebration.value = null;
+    await tester.pumpWidget(
+      StepsApp(app: app, tracker: WorkoutTracker(app), updater: FakeUpdater()),
+    );
+    await tester.pumpAndSettle();
+    final strays = <String>[];
+    for (final tab in ['Today', 'Reports', 'Train', 'Wellbeing', 'You']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      final list = find.byType(ListView).first;
+      final scroll = tester
+          .state<ScrollableState>(
+            find.descendant(of: list, matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      Map<Element, double> tops() => {
+        for (final e in find.byType(Panel).evaluate())
+          e: tester.getTopLeft(find.byElementPredicate((x) => x == e)).dy,
+      };
+      for (final way in [-1.0, 1.0, -1.0, 1.0]) {
+        await tester.fling(list, Offset(0, 300 * way), 5000);
+        await tester.pump();
+        var before = tops(), at = scroll.pixels;
+        for (var i = 0; i < 90; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          final after = tops(), now = scroll.pixels;
+          // At either end the page itself stretches.
+          final inside =
+              now > scroll.minScrollExtent && now < scroll.maxScrollExtent;
+          for (final MapEntry(key: e, value: y) in after.entries) {
+            final was = before[e];
+            if (was == null || !inside) continue;
+            final stray = (y - was) - (at - now);
+            if (stray.abs() > .5) {
+              strays.add('$tab, frame $i: ${stray.toStringAsFixed(1)}');
+            }
+          }
+          before = after;
+          at = now;
+        }
+        await tester.pumpAndSettle();
+      }
+    }
+    expect(strays, isEmpty);
   });
 
   testWidgets('a big win fills the screen and closes on a tap', (tester) async {
