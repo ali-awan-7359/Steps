@@ -103,6 +103,9 @@ class AppState extends ChangeNotifier {
   bool get healthLinked => _settings['health'] == '1';
   String? get skippedUpdate => _settings['skipped_update'];
 
+  /// The version that was last announced in a sheet.
+  String? get announcedUpdate => _settings['announced_update'];
+
   // --- Training plan --------------------------------------------------------
 
   TrainingPlan? get plan => TrainingPlan.byId(_settings['plan']);

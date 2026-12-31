@@ -22,6 +22,7 @@ import 'ui/theme.dart';
 import 'ui/widgets/celebrate.dart';
 import 'ui/widgets/common.dart';
 import 'ui/widgets/touch.dart';
+import 'ui/widgets/update_card.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -93,7 +94,14 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     final app = widget.tracker.app;
-    _lifecycle = AppLifecycleListener(onResume: () => unawaited(app.resume()));
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        unawaited(app.resume());
+        unawaited(widget.updater.checkAgain());
+        _announceUpdate();
+      },
+    );
+    widget.updater.addListener(_announceUpdate);
     unawaited(_begin(app));
     app.reminders.opened.addListener(_fromNotification);
     WidgetsBinding.instance.addPostFrameCallback((_) => _fromNotification());
@@ -105,6 +113,25 @@ class _HomeShellState extends State<HomeShell> {
     app.reminders.opened.value = null;
     final start = Recap.due(app.history, DateTime.now());
     if (start != null) openRecap(context, start);
+  }
+
+  /// Shows a new version once. After that its card waits on the Today screen.
+  void _announceUpdate() {
+    final updater = widget.updater, app = widget.tracker.app;
+    final version = updater.release?.version;
+    if (updater.stage != UpdateStage.available ||
+        version == null ||
+        version == app.announcedUpdate ||
+        // Not on top of something else, nor in the middle of a workout.
+        !mounted ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        app.celebration.value != null ||
+        widget.tracker.status != TrackerStatus.idle) {
+      return;
+    }
+    unawaited(app.set('announced_update', version));
+    unawaited(updater.told(version));
+    unawaited(showUpdate(context, updater));
   }
 
   void _open(int tab) => setState(() {
@@ -124,6 +151,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    widget.updater.removeListener(_announceUpdate);
     widget.tracker.app.reminders.opened.removeListener(_fromNotification);
     super.dispose();
   }

@@ -25,6 +25,7 @@ class UpdateInstaller(private val activity: Activity) {
             "version" -> result.success(
                 activity.packageManager.getPackageInfo(activity.packageName, 0).versionName,
             )
+            "told" -> { UpdateCheck.told(activity, call.arguments as String); result.success(null) }
             "allowed" -> result.success(activity.packageManager.canRequestPackageInstalls())
             "openPermission" -> {
                 activity.startActivity(

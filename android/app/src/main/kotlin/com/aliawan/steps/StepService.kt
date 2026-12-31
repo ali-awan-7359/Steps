@@ -55,6 +55,7 @@ class StepService : Service(), SensorEventListener {
         }
         VehicleReceiver.listen(this)
         Nudge.schedule(this)
+        UpdateCheck.schedule(this)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)

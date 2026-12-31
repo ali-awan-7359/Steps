@@ -23,6 +23,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Also without permission to count steps.
+        UpdateCheck.schedule(this)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MethodChannel(messenger, "steps/sensor").setMethodCallHandler(::handle)
         MethodChannel(messenger, "steps/updater").setMethodCallHandler(updater::handle)

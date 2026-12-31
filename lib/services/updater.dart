@@ -130,6 +130,19 @@ class Updater extends ChangeNotifier {
 
   bool get supported => Platform.isAndroid;
 
+  DateTime _checkedAt = DateTime(2000);
+
+  /// Checks again if the app has been open for a while. A version that was
+  /// already found stays on the screen.
+  Future<void> checkAgain() async {
+    if (stage != UpdateStage.idle && stage != UpdateStage.current) return;
+    if (DateTime.now().difference(_checkedAt).inHours >= 6) await check();
+  }
+
+  /// The user has seen that [version] exists, so no notification is needed.
+  Future<void> told(String version) =>
+      _channel.invokeMethod<void>('told', version);
+
   void _set(UpdateStage s, {String? problem}) {
     stage = s;
     this.problem = problem;
@@ -147,6 +160,7 @@ class Updater extends ChangeNotifier {
     try {
       installed = await _channel.invokeMethod<String>('version') ?? '';
       release = await findRelease(http, _sources);
+      _checkedAt = DateTime.now();
       _set(
         release != null && isNewer(release!.version, installed)
             ? UpdateStage.available

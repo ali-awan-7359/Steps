@@ -4,6 +4,20 @@ import '../../services/updater.dart';
 import '../theme.dart';
 import 'common.dart';
 
+/// Tells the user about a new version, with a button to install it.
+Future<void> showUpdate(BuildContext context, Updater updater) =>
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: UpdateCard(updater, onLater: () => Navigator.pop(context)),
+        ),
+      ),
+    );
+
 /// Everything about updates in one card: check, what is new, install, progress.
 class UpdateCard extends StatelessWidget {
   const UpdateCard(this.updater, {super.key, this.onLater});

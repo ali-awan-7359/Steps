@@ -170,4 +170,19 @@ class FakeUpdater extends Updater {
   bool get supported => true;
   @override
   Future<void> check() async {}
+  @override
+  Future<void> told(String version) async => heard = version;
+  String? heard;
+
+  void find(String version) {
+    release = Release(
+      version: version,
+      notes: 'Faster.',
+      url: Uri.parse('https://example.com/steps.apk'),
+      size: 1048576,
+      sha256: '',
+    );
+    stage = UpdateStage.available;
+    notifyListeners();
+  }
 }

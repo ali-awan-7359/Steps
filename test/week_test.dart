@@ -231,4 +231,40 @@ void main() {
       Recap.due(app.history, now) == null ? findsNothing : findsOneWidget,
     );
   });
+
+  testWidgets('a new version is announced once', (tester) async {
+    final app = AppState(
+      await AppDatabase.open(inMemoryDatabasePath),
+      FakeSource(),
+      FakeReminders(),
+      FakeHealth(),
+    );
+    addTearDown(() => app.db.close());
+    await app.load();
+    await app.set('onboarded', '1');
+    final updater = FakeUpdater();
+    await tester.pumpWidget(
+      StepsApp(app: app, tracker: WorkoutTracker(app), updater: updater),
+    );
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BottomSheet);
+    updater.find('9.0.0');
+    await tester.pumpAndSettle();
+    expect(updater.heard, '9.0.0');
+    expect(
+      find.descendant(of: sheet, matching: find.text('Update now')),
+      findsOneWidget,
+    );
+    await tester.tap(find.descendant(of: sheet, matching: find.text('Later')));
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    // It waits on the Today screen from now on.
+    expect(find.text('Version 9.0.0 is ready'), findsOneWidget);
+    updater.find('9.0.0');
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    updater.find('9.0.1');
+    await tester.pumpAndSettle();
+    expect(sheet, findsOneWidget);
+  });
 }
