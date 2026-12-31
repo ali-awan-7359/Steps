@@ -91,7 +91,7 @@ class LooksTest {
     @Test
     @Config(qualifiers = "w412dp-h915dp-xxhdpi")
     fun widget() {
-        draw(StepWidget.views(context, stats()), "widget", 260, 0xFF808080.toInt())
+        draw(StepWidget.views(context, stats()), "widget", 260, 0)
     }
 
     @Test
@@ -101,11 +101,12 @@ class LooksTest {
             .putString("journeyStops", "0|Askole\n22|Jhula\n42|Paiju\n89|K2 Base Camp").putLong("journeySteps", 50_000)
             .putFloat("strideM", 0.7f).commit()
         val s = stats()
-        val grey = 0xFF808080.toInt()
-        draw(StepWidget.dial(context, s), "widget-dial", 150, grey, 150)
-        val hours = draw(StepWidget.hours(context, s), "widget-hours", 330, grey, 160)
+        // Clear around the rounded corners, for the picture in the README.
+        val clear = 0
+        draw(StepWidget.dial(context, s), "widget-dial", 150, clear, 150)
+        val hours = draw(StepWidget.hours(context, s), "widget-hours", 330, clear, 160)
         assertTrue(hours.findViewById<View>(R.id.water).hasOnClickListeners())
-        val journey = draw(StepWidget.journey(context, s), "widget-journey", 330, grey, 88)
+        val journey = draw(StepWidget.journey(context, s), "widget-journey", 330, clear, 88)
         assertEquals("40.9 of 89 km", journey.findViewById<TextView>(R.id.status).text)
         assertEquals("Next: Paiju, 1.1 km", journey.findViewById<TextView>(R.id.detail).text)
     }

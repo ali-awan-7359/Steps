@@ -482,7 +482,14 @@ void main() {
 
   testWidgets('week', (tester) async {
     final app = await demo();
+    final now = DateTime.now(), today = dayOf(now);
+    // An easier goal until today gives a long streak with a few rest days.
+    app.history.goals[addDays(today, -200)] = 4000;
+    final hour = hourOf(now.subtract(const Duration(hours: 1)));
+    final n = app.history.rawAt(hour);
+    app.history.merge([HourStat(hour, n + 312, n * 560, 312)]);
     await open(tester, app, 892);
+    await save(tester, 'ride');
     await tester.tap(
       find.descendant(
         of: find.byType(AppBar),

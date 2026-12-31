@@ -40,6 +40,36 @@ every step you take moves you on.
   <img src="docs/pictures/journey-tongariro.png" alt="The Tongariro Crossing over its volcanoes" width="260">
 </p>
 
+## Your week, card by card
+
+Every Sunday evening the app looks back on your week: how far you came, your best
+day and the goals you reached. Each card can be shared as a picture.
+
+<p align="center">
+  <img src="docs/pictures/weekly-recap.png" alt="The weekly recap: total steps, best day, distance, goals reached and a summary" width="100%">
+</p>
+
+## It knows a ride from a walk
+
+On a motorbike or bicycle, or in a car, bus or train, the shaking no longer counts
+as steps. And a day in bed does not end a long streak: every 7 goal days earn a
+**rest day**, which is used by itself when you miss one.
+
+<p align="center">
+  <img src="docs/pictures/ride-left-out.png" alt="Today screen with 312 steps left out while riding, and a button to count them after all" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/pictures/rest-days.png" alt="A 137-day streak with two rest days in hand" width="260">
+</p>
+
+## On your home screen
+
+Four widgets for Android: the dial, your day by hour with a button that adds a
+glass of water, your journey, and today in numbers. Add them from the settings.
+
+<p align="center">
+  <img src="docs/pictures/widgets.png" alt="The four home-screen widgets" width="760">
+</p>
+
 ## A look around
 
 | Today | Reports | Train | Wellbeing | You |
