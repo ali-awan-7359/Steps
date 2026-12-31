@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import com.google.android.gms.location.DetectedActivity
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -64,6 +65,7 @@ class MainActivity : FlutterActivity() {
             "start" -> { StepService.start(this); result.success(null) }
             "hourly" -> result.success(store.hourly(call.argument<Number>("from")!!.toLong()))
             "configure" -> {
+                val rides = VehicleReceiver.isOn(this)
                 StepStore.prefs(this).edit()
                     .putInt("goal", call.argument<Int>("goal")!!)
                     .putFloat("strideM", call.argument<Double>("strideM")!!.toFloat())
@@ -74,10 +76,28 @@ class MainActivity : FlutterActivity() {
                     .putString("edits", call.argument<String>("edits"))
                     .putInt("waterMl", call.argument<Int>("waterMl")!!)
                     .putInt("cupMl", call.argument<Int>("cupMl")!!)
+                    .putBoolean("skipVehicle", call.argument<Boolean>("skipVehicle")!!)
+                    .putBoolean("nudge", call.argument<Boolean>("nudge")!!)
+                    .putString("nudgeAt", call.argument<String>("nudgeAt"))
+                    .putInt("streak", call.argument<Int>("streak")!!)
+                    .putString("journeyName", call.argument<String>("journeyName"))
+                    .putString("journeyStops", call.argument<String>("journeyStops"))
+                    .putLong("journeySteps", call.argument<Number>("journeySteps")!!.toLong())
                     .apply()
+                if (rides != VehicleReceiver.isOn(this)) {
+                    VehicleReceiver.listen(this)
+                    if (rides) store.onRide(DetectedActivity.WALKING, true, System.currentTimeMillis())
+                }
+                Nudge.schedule(this)
                 StepService.start(this)
                 result.success(null)
             }
+            "countSkipped" -> {
+                store.countSkipped((call.arguments as Number).toLong())
+                StepService.start(this)
+                result.success(null)
+            }
+            "pinWidget" -> result.success(StepWidget.pin(this, call.arguments as String))
             "isPaused" -> result.success(store.paused)
             "setPaused" -> {
                 store.paused = call.arguments as Boolean

@@ -275,7 +275,7 @@ List<HourStat> hoursToAdd(
       final share = missing * (i + 1) ~/ hours - missing * i ~/ hours;
       if (share == 0) continue;
       final hour = DateTime(d.year, d.month, d.day, from + i);
-      final steps = history.countedAt(hour) + share;
+      final steps = history.rawAt(hour) + share;
       out.add(
         HourStat(
           hour,

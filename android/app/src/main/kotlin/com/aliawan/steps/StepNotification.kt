@@ -8,7 +8,7 @@ import androidx.core.app.NotificationCompat
 import java.util.Locale
 
 /** Today in numbers, worked out from the settings the app saved for us. */
-class TodayStats(context: Context, val steps: Long, val activeMs: Long, val hours: LongArray, val paused: Boolean) {
+class TodayStats(context: Context, val steps: Long, val activeMs: Long, val hours: LongArray, val paused: Boolean, riding: Boolean = false) {
     private val prefs = StepStore.prefs(context)
     val goal = prefs.getInt("goal", StepService.DEFAULT_GOAL).coerceAtLeast(1)
     val accent = prefs.getInt("accent", 0xFFFF6B2C.toInt())
@@ -24,6 +24,7 @@ class TodayStats(context: Context, val steps: Long, val activeMs: Long, val hour
     val active: String = (activeMs / 60_000).let { if (it >= 60) "${it / 60}h ${it % 60}m" else "$it min" }
     val status = when {
         paused -> "Counting is paused"
+        riding -> "On the road, not counting"
         steps >= goal -> "Goal reached!"
         else -> "${StepService.format(goal - steps)} to go"
     }
@@ -32,7 +33,7 @@ class TodayStats(context: Context, val steps: Long, val activeMs: Long, val hour
         fun load(context: Context): TodayStats {
             val store = StepStore.get(context)
             val today = store.today()
-            return TodayStats(context, today.steps, today.activeMs, today.hours, store.paused)
+            return TodayStats(context, today.steps, today.activeMs, today.hours, store.paused, store.riding)
         }
     }
 }

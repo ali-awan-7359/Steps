@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -7,6 +8,11 @@ class Reminders {
 
   static const waterHours = [10, 12, 14, 16, 18, 20];
   static const _walkId = 1;
+  static const _recapId = 2;
+
+  /// What the user opened the app from: [recap], or null.
+  final opened = ValueNotifier<String?>(null);
+  static const recap = 'recap';
   static const _waterId = 100;
   static const _cueId = 50;
 
@@ -26,16 +32,23 @@ class Reminders {
     ),
   );
 
-  Future<void> init() => _plugin.initialize(
-    settings: const InitializationSettings(
-      android: AndroidInitializationSettings('ic_steps'),
-      iOS: DarwinInitializationSettings(
-        requestAlertPermission: false,
-        requestBadgePermission: false,
-        requestSoundPermission: false,
+  Future<void> init() async {
+    await _plugin.initialize(
+      onDidReceiveNotificationResponse: (r) => opened.value = r.payload,
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('ic_steps'),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       ),
-    ),
-  );
+    );
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp ?? false) {
+      opened.value = launch!.notificationResponse?.payload;
+    }
+  }
 
   Future<bool> requestPermission() async =>
       await _plugin
@@ -62,6 +75,7 @@ class Reminders {
   Future<void> schedule({
     required int? walkAt,
     required bool water,
+    required bool recap,
     required DateTime now,
   }) async {
     await _plugin.cancel(id: _walkId);
@@ -72,6 +86,25 @@ class Reminders {
         now,
         'Time for a walk',
         'A few minutes is enough to start.',
+      );
+    }
+    await _plugin.cancel(id: _recapId);
+    if (recap) {
+      final sunday = DateTime(
+        now.year,
+        now.month,
+        now.day + 7 - now.weekday,
+        18,
+      );
+      await _repeat(
+        _recapId,
+        sunday.isAfter(now)
+            ? sunday
+            : DateTime(now.year, now.month, now.day + 7, 18),
+        'Your week in steps',
+        'Your recap is ready.',
+        DateTimeComponents.dayOfWeekAndTime,
+        payload: Reminders.recap,
       );
     }
     for (final (i, h) in waterHours.indexed) {
@@ -99,16 +132,26 @@ class Reminders {
     if (!at.isAfter(now)) {
       at = DateTime(now.year, now.month, now.day + 1, 0, minutes);
     }
-    return _plugin.zonedSchedule(
-      id: id,
-      title: title,
-      body: body,
-      scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-      notificationDetails: _reminder,
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
-    );
+    return _repeat(id, at, title, body, DateTimeComponents.time);
   }
+
+  Future<void> _repeat(
+    int id,
+    DateTime at,
+    String title,
+    String body,
+    DateTimeComponents every, {
+    String? payload,
+  }) => _plugin.zonedSchedule(
+    id: id,
+    title: title,
+    body: body,
+    scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+    notificationDetails: _reminder,
+    androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    matchDateTimeComponents: every,
+    payload: payload,
+  );
 
   Future<void> cancelAll() => _plugin.cancelAll();
 }

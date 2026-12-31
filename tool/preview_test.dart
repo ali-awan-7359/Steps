@@ -19,6 +19,7 @@ import 'package:steps/logic/journeys.dart';
 import 'package:steps/logic/plans.dart';
 import 'package:steps/logic/win.dart';
 import 'package:steps/ui/screens/journeys.dart';
+import 'package:steps/ui/screens/recap.dart';
 import 'package:steps/ui/theme.dart';
 import 'package:steps/main.dart';
 import 'package:steps/services/workout_tracker.dart';
@@ -477,6 +478,31 @@ void main() {
     openJourney(tester.element(find.byType(Scaffold).last), Journey.all.last);
     await roll(70);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('week', (tester) async {
+    final app = await demo();
+    await open(tester, app, 892);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byIcon(Icons.local_fire_department),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await save(tester, 'streak');
+    Navigator.pop(tester.element(find.textContaining('in hand')));
+    await tester.pumpAndSettle();
+    openRecap(
+      tester.element(find.byType(Scaffold).last),
+      addDays(weekStart(DateTime.now()), -7),
+    );
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 5; i++) {
+      await save(tester, 'recap-${i + 1}');
+      await tester.tapAt(const Offset(300, 400));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('light', (tester) async {

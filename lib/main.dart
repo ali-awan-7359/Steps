@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
+import 'logic/recap.dart';
 import 'data/database.dart';
 import 'services/health_link.dart';
 import 'services/reminders.dart';
@@ -11,6 +12,7 @@ import 'services/updater.dart';
 import 'services/workout_tracker.dart';
 import 'ui/screens/wellbeing.dart';
 import 'ui/screens/onboarding.dart';
+import 'ui/screens/recap.dart';
 import 'ui/screens/reports.dart';
 import 'ui/screens/share_card.dart';
 import 'ui/screens/today.dart';
@@ -93,6 +95,16 @@ class _HomeShellState extends State<HomeShell> {
     final app = widget.tracker.app;
     _lifecycle = AppLifecycleListener(onResume: () => unawaited(app.resume()));
     unawaited(_begin(app));
+    app.reminders.opened.addListener(_fromNotification);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fromNotification());
+  }
+
+  void _fromNotification() {
+    final app = widget.tracker.app;
+    if (!mounted || app.reminders.opened.value != Reminders.recap) return;
+    app.reminders.opened.value = null;
+    final start = Recap.due(app.history, DateTime.now());
+    if (start != null) openRecap(context, start);
   }
 
   void _open(int tab) => setState(() {
@@ -112,6 +124,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    widget.tracker.app.reminders.opened.removeListener(_fromNotification);
     super.dispose();
   }
 

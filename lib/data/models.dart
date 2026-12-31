@@ -2,11 +2,23 @@ import 'dart:convert';
 
 /// Steps recorded in one clock hour. [hour] is the local start of that hour.
 class HourStat {
-  const HourStat(this.hour, this.steps, this.activeMs);
+  const HourStat(this.hour, this.steps, this.activeMs, [this.skipped]);
 
   final DateTime hour;
   final int steps;
   final int activeMs;
+
+  /// How many of [steps] were only the shaking of a ride. Null if unknown, as
+  /// with steps from other apps.
+  final int? skipped;
+
+  /// The same hour without the ride.
+  HourStat get walked {
+    final s = skipped ?? 0;
+    if (s <= 0 || steps <= 0) return this;
+    final left = steps > s ? steps - s : 0;
+    return HourStat(hour, left, activeMs * left ~/ steps, 0);
+  }
 }
 
 class DayStat {

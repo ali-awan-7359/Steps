@@ -6,12 +6,14 @@ import '../../data/models.dart';
 import '../../logic/coach.dart';
 import '../../logic/dates.dart';
 import '../../logic/metrics.dart';
+import '../../logic/recap.dart';
 import '../theme.dart';
 import '../widgets/bar_chart.dart';
 import '../widgets/common.dart';
 import '../widgets/heatmap.dart';
 import '../widgets/rolling_number.dart';
 import '../widgets/segments.dart';
+import 'recap.dart';
 
 enum Period { day, week, month, year }
 
@@ -194,6 +196,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
             icon: Icons.calendar_month,
             child: Heatmap(h),
           ),
+          if (_period == Period.week && Recap.has(h, from))
+            FilledButton.tonalIcon(
+              onPressed: () => openRecap(context, from),
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text('See the recap of this week'),
+            ),
           if (_period == Period.week || _period == Period.month)
             Panel(title: 'Day by day', child: _table(app, past)),
           Panel(

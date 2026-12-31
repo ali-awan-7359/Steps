@@ -59,10 +59,13 @@ class StepHistory {
       final old = _hours[h.hour];
       final steps = math.max(h.steps, old?.steps ?? 0);
       final active = math.max(h.activeMs, old?.activeMs ?? 0);
-      if (steps == (old?.steps ?? 0) && active == (old?.activeMs ?? 0)) {
+      final skipped = h.skipped ?? old?.skipped ?? 0;
+      if (steps == (old?.steps ?? 0) &&
+          active == (old?.activeMs ?? 0) &&
+          skipped == (old?.skipped ?? 0)) {
         continue;
       }
-      final next = HourStat(h.hour, steps, active);
+      final next = HourStat(h.hour, steps, active, skipped);
       _update(h.hour, () => _hours[h.hour] = next);
       changed.add(next);
     }
@@ -78,11 +81,24 @@ class StepHistory {
   bool isEdited(DateTime hour) => _edits.containsKey(hour);
 
   /// What was counted in an hour, before any edit.
-  int countedAt(DateTime hour) => _hours[hour]?.steps ?? 0;
+  int countedAt(DateTime hour) => _hours[hour]?.walked.steps ?? 0;
+
+  /// The same with the steps of a ride, as [merge] compares them.
+  int rawAt(DateTime hour) => _hours[hour]?.steps ?? 0;
+
+  /// Steps left out on [d] because they were the shaking of a ride.
+  int skippedOn(DateTime d) {
+    var n = 0;
+    for (var h = 0; h < 24; h++) {
+      n += _hours[DateTime(d.year, d.month, d.day, h)]?.skipped ?? 0;
+    }
+    return n;
+  }
+
   int stepsAt(DateTime hour) => _at(hour).steps;
 
   HourStat _at(DateTime hour) {
-    final h = _hours[hour] ?? HourStat(hour, 0, 0);
+    final h = _hours[hour]?.walked ?? HourStat(hour, 0, 0);
     final by = _edits[hour];
     if (by == null) return h;
     return HourStat(
@@ -136,23 +152,28 @@ class StepHistory {
 
   bool metGoal(DateTime d) => day(d).steps >= goalOn(d);
 
-  /// The longest run of goal days before [today], and the one that is still
-  /// running up to yesterday.
-  (int longest, int running) _runs(DateTime today) => ofPast('runs', today, () {
-    final first = firstDay;
-    var best = 0, run = 0;
-    if (first == null) return (0, 0);
-    for (final d in range(first, today)) {
-      run = d.steps >= goalOn(d.day) ? run + 1 : 0;
-      if (run > best) best = run;
-    }
-    return (best, run);
-  });
+  /// The streak as it stood at the end of yesterday, and the longest before it.
+  (int longest, Streak streak) _runs(DateTime today) =>
+      ofPast('runs', today, () {
+        final first = firstDay;
+        var best = 0;
+        var s = const Streak(0, 0, {});
+        if (first == null) return (0, s);
+        for (final d in range(first, today)) {
+          s = d.steps >= goalOn(d.day) ? s.walked() : s.missed(d.day);
+          best = math.max(best, s.days);
+        }
+        return (best, s);
+      });
 
-  /// Consecutive goal days ending today. Today only adds to the streak: it does
-  /// not break it while there is still time left to walk.
-  int currentStreak(DateTime now) =>
-      _runs(dayOf(now)).$2 + (metGoal(now) ? 1 : 0);
+  /// Goal days in a row up to today. Today only adds to the streak: it does not
+  /// break it while there is still time left to walk.
+  Streak streak(DateTime now) {
+    final past = _runs(dayOf(now)).$2;
+    return metGoal(now) ? past.walked() : past;
+  }
+
+  int currentStreak(DateTime now) => streak(now).days;
 
   int longestStreak(DateTime now) =>
       math.max(_runs(dayOf(now)).$1, currentStreak(now));
@@ -174,4 +195,34 @@ class StepHistory {
   int stepsSince(DateTime from) => _days.values
       .where((d) => !d.day.isBefore(dayOf(from)))
       .fold(0, (a, d) => a + d.steps);
+}
+
+/// Goal days in a row. Every seventh earns a rest day, which is used up by
+/// itself when a day is missed, so being ill does not end a long streak.
+class Streak {
+  const Streak(this.days, this.rests, this.rested);
+
+  static const every = 7, most = 2;
+
+  /// Days on which the goal was reached. Rest days are not among them.
+  final int days;
+
+  /// Rest days in hand.
+  final int rests;
+
+  /// The missed days that a rest day covered.
+  final Set<DateTime> rested;
+
+  /// Goal days until the next rest day is earned.
+  int get untilNext => every - days % every;
+
+  Streak walked() => Streak(
+    days + 1,
+    (days + 1) % every == 0 ? math.min(most, rests + 1) : rests,
+    rested,
+  );
+
+  Streak missed(DateTime day) => days > 0 && rests > 0
+      ? Streak(days, rests - 1, {...rested, day})
+      : const Streak(0, 0, {});
 }

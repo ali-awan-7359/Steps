@@ -6,7 +6,7 @@ import '../logic/history.dart';
 import '../logic/metrics.dart';
 
 const _format = 'steps-backup';
-const _version = 3;
+const _version = 4;
 
 Future<String> encodeBackup(AppDatabase db) async => jsonEncode({
   'format': _format,
@@ -39,13 +39,23 @@ Map<String, List<Map<String, Object?>>> decodeBackup(String text) {
     if (rows is! List) throw const FormatException('The backup is damaged.');
     out[table] = [
       for (final r in rows)
-        if (r is Map && columns.every((c) => r[c] is num || r[c] is String))
-          {for (final c in columns) c: r[c] as Object?}
+        // Backups up to version 3 know nothing of rides.
+        if (r is Map && table == 'hourly' && !r.containsKey('skipped'))
+          ..._row({...r, 'skipped': 0}, columns)
         else
-          throw const FormatException('The backup is damaged.'),
+          ..._row(r, columns),
     ];
   }
   return out;
+}
+
+List<Map<String, Object?>> _row(Object? r, List<String> columns) {
+  if (r is Map && columns.every((c) => r[c] is num || r[c] is String)) {
+    return [
+      {for (final c in columns) c: r[c] as Object?},
+    ];
+  }
+  throw const FormatException('The backup is damaged.');
 }
 
 String dailyCsv(StepHistory h, BodyMetrics body, DateTime now) {

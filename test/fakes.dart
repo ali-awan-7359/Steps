@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:steps/data/models.dart';
 import 'package:steps/logic/metrics.dart';
 import 'package:steps/services/cloud_backup.dart';
@@ -15,6 +16,7 @@ class FakeSource implements StepSource {
   int? goal;
   List<int> edits = [];
   int waterMl = 0;
+  List<int>? nudgeAt;
   List<WaterEntry> tapped = [];
 
   @override
@@ -50,12 +52,32 @@ class FakeSource implements StepSource {
     required List<int> edits,
     required int waterMl,
     required int cupMl,
+    required bool skipRides,
+    required List<int>? nudgeAt,
+    required int streak,
+    required String journey,
+    required List<(double, String)> stops,
+    required int journeySteps,
   }) async {
+    this.nudgeAt = nudgeAt;
     this.waterMl = waterMl;
     this.goal = goal;
     this.edits = edits;
   }
 
+  @override
+  bool get hasCompanions => true;
+  @override
+  Future<void> countSkipped(DateTime from) async {
+    for (final (i, r) in rows.indexed) {
+      if (!r.hour.isBefore(from)) {
+        rows[i] = HourStat(r.hour, r.steps, r.activeMs, 0);
+      }
+    }
+  }
+
+  @override
+  Future<bool> pinWidget(String name) async => true;
   @override
   Future<bool> isPaused() async => false;
   @override
@@ -76,6 +98,8 @@ class FakeSource implements StepSource {
 
 class FakeReminders implements Reminders {
   @override
+  final opened = ValueNotifier<String?>(null);
+  @override
   Future<void> init() async {}
   @override
   Future<bool> requestPermission() async => true;
@@ -85,6 +109,7 @@ class FakeReminders implements Reminders {
   Future<void> schedule({
     required int? walkAt,
     required bool water,
+    required bool recap,
     required DateTime now,
   }) async {}
   @override

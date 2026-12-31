@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.TextView
+import com.google.android.gms.location.DetectedActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,13 +31,16 @@ class LooksTest {
     private fun stats(paused: Boolean = false) =
         TodayStats(context, hours.sum(), 78 * 60_000L, hours, paused)
 
-    private fun draw(views: RemoteViews, name: String, widthDp: Int, background: Int): View {
+    private fun draw(views: RemoteViews, name: String, widthDp: Int, background: Int, heightDp: Int = 0): View {
         val density = context.resources.displayMetrics.density
         val width = (widthDp * density).toInt()
         val view = views.apply(context, FrameLayout(context))
         view.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(
+                (heightDp * density).toInt(),
+                if (heightDp == 0) View.MeasureSpec.UNSPECIFIED else View.MeasureSpec.EXACTLY,
+            ),
         )
         view.layout(0, 0, width, view.measuredHeight)
         val bitmap = Bitmap.createBitmap(width, view.measuredHeight, Bitmap.Config.ARGB_8888)
@@ -88,5 +92,39 @@ class LooksTest {
     @Config(qualifiers = "w412dp-h915dp-xxhdpi")
     fun widget() {
         draw(StepWidget.views(context, stats()), "widget", 260, 0xFF808080.toInt())
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h915dp-xxhdpi")
+    fun otherWidgets() {
+        StepStore.prefs(context).edit().putString("journeyName", "K2 Base Camp")
+            .putString("journeyStops", "0|Askole\n22|Jhula\n42|Paiju\n89|K2 Base Camp").putLong("journeySteps", 50_000)
+            .putFloat("strideM", 0.7f).commit()
+        val s = stats()
+        val grey = 0xFF808080.toInt()
+        draw(StepWidget.dial(context, s), "widget-dial", 150, grey, 150)
+        val hours = draw(StepWidget.hours(context, s), "widget-hours", 330, grey, 160)
+        assertTrue(hours.findViewById<View>(R.id.water).hasOnClickListeners())
+        val journey = draw(StepWidget.journey(context, s), "widget-journey", 330, grey, 88)
+        assertEquals("40.9 of 89 km", journey.findViewById<TextView>(R.id.status).text)
+        assertEquals("Next: Paiju, 1.1 km", journey.findViewById<TextView>(R.id.detail).text)
+    }
+
+    @Test
+    fun aRideIsKeptApartFromTheCount() {
+        val store = StepStore.get(context)
+        val t = System.currentTimeMillis()
+        store.onReading(1000, t - 60_000)
+        store.onReading(1100, t - 50_000)
+        val before = store.today().steps
+        store.onRide(DetectedActivity.ON_BICYCLE, true, t - 40_000)
+        store.onRide(DetectedActivity.IN_VEHICLE, true, t - 39_000)
+        store.onRide(DetectedActivity.ON_BICYCLE, false, t - 38_000)
+        store.onReading(1101, t - 30_000)
+        store.onReading(1130, t - 5_000)
+        assertTrue(store.riding)
+        assertTrue(store.today().steps - before <= 1)
+        store.countSkipped(0)
+        assertEquals(before + 30, store.today().steps)
     }
 }

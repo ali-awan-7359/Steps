@@ -53,6 +53,8 @@ class StepService : Service(), SensorEventListener {
         sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)?.let {
             sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
+        VehicleReceiver.listen(this)
+        Nudge.schedule(this)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
@@ -62,6 +64,8 @@ class StepService : Service(), SensorEventListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            // The counter may hold steps back while the screen is off.
+            ACTION_RIDE -> getSystemService(SensorManager::class.java).flush(this)
             ACTION_TOGGLE -> store.paused = !store.paused
             ACTION_WATER -> {
                 WaterLog.addCup(this, System.currentTimeMillis())
@@ -131,6 +135,7 @@ class StepService : Service(), SensorEventListener {
     companion object {
         const val DEFAULT_GOAL = 8000
         private const val ACTION_TOGGLE = "com.aliawan.steps.TOGGLE_PAUSE"
+        private const val ACTION_RIDE = "com.aliawan.steps.RIDE"
         private const val ACTION_WATER = "com.aliawan.steps.ADD_WATER"
         private const val CH_LIVE = "steps_live"
         private const val CH_GOAL = "steps_goal"
@@ -148,11 +153,13 @@ class StepService : Service(), SensorEventListener {
         fun hasSensor(context: Context) = context.getSystemService(SensorManager::class.java)
             .getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
 
+        fun rideChanged(context: Context) = start(context, ACTION_RIDE)
+
         /** Starts the service, or refreshes its notification if it already runs. */
-        fun start(context: Context) {
+        fun start(context: Context, action: String? = null) {
             if (!hasPermission(context) || !hasSensor(context)) return
             try {
-                ContextCompat.startForegroundService(context, Intent(context, StepService::class.java))
+                ContextCompat.startForegroundService(context, Intent(context, StepService::class.java).setAction(action))
             } catch (e: IllegalStateException) {
                 Log.w("StepService", "Background start refused", e)
             }

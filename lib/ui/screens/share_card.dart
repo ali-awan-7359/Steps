@@ -11,6 +11,22 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/step_dial.dart';
 
+/// Shares what the [RepaintBoundary] with this [key] shows.
+Future<void> sharePicture(GlobalKey key, String name) async {
+  final box = key.currentContext!.findRenderObject()!;
+  final image = await (box as RenderRepaintBoundary).toImage(pixelRatio: 3);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  await SharePlus.instance.share(
+    ShareParams(
+      files: [
+        XFile.fromData(data!.buffer.asUint8List(), mimeType: 'image/png'),
+      ],
+      fileNameOverrides: [name],
+    ),
+  );
+}
+
 /// A picture of the day that can be sent to friends.
 class ShareScreen extends StatefulWidget {
   const ShareScreen({super.key});
@@ -22,21 +38,6 @@ class ShareScreen extends StatefulWidget {
 class _ShareScreenState extends State<ShareScreen> {
   final _card = GlobalKey();
 
-  Future<void> _share() async {
-    final box = _card.currentContext!.findRenderObject()!;
-    final image = await (box as RenderRepaintBoundary).toImage(pixelRatio: 3);
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [
-          XFile.fromData(data!.buffer.asUint8List(), mimeType: 'image/png'),
-        ],
-        fileNameOverrides: ['steps-${dayKey(DateTime.now())}.png'],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Share your day')),
@@ -46,7 +47,8 @@ class _ShareScreenState extends State<ShareScreen> {
         MainButton(
           label: 'Share picture',
           icon: Icons.ios_share,
-          onPressed: _share,
+          onPressed: () =>
+              sharePicture(_card, 'steps-${dayKey(DateTime.now())}.png'),
         ),
       ],
     ),

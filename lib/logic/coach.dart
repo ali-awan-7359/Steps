@@ -202,3 +202,29 @@ class StageNow {
   final int remainingSec;
   final Stage? next;
 }
+
+/// When a nudge is most likely to be followed, in minutes after midnight for
+/// Monday to Sunday: the afternoon hour with the most steps on that weekday.
+List<int> nudgeTimes(StepHistory h, DateTime now) =>
+    h.ofPast('nudges', dayOf(now), () {
+      final today = dayOf(now);
+      final byDay = List.generate(7, (_) => List.filled(24, 0));
+      final seen = List.filled(7, 0);
+      for (final d in h.range(addDays(today, -56), today)) {
+        if (d.steps == 0) continue;
+        seen[d.day.weekday - 1]++;
+        final hours = h.hoursOf(d.day);
+        for (var i = 0; i < 24; i++) {
+          byDay[d.day.weekday - 1][i] += hours[i];
+        }
+      }
+      return [
+        for (var w = 0; w < 7; w++)
+          if (seen[w] < 3)
+            18 * 60
+          else
+            [for (var i = 15; i <= 20; i++) i]
+                    .reduce((a, b) => byDay[w][b] > byDay[w][a] ? b : a) *
+                60,
+      ];
+    });

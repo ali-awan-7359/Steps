@@ -13,6 +13,7 @@ import 'logic/journeys.dart';
 import 'logic/metrics.dart';
 import 'logic/plans.dart';
 import 'logic/quests.dart';
+import 'logic/recap.dart';
 import 'logic/recommend.dart';
 import 'logic/win.dart';
 import 'logic/rewards.dart';
@@ -77,6 +78,20 @@ class AppState extends ChangeNotifier {
 
   /// Minutes after midnight for the daily walk reminder, or null when off.
   int? get walkReminder => int.tryParse(_settings['walk_reminder'] ?? '');
+  bool get skipRides => _settings['skip_rides'] != '0';
+  bool get nudges => _settings['nudges'] != '0';
+  bool get weeklyRecap => _settings['weekly_recap'] != '0';
+
+  /// The week whose recap is waiting to be opened.
+  DateTime? get newRecap {
+    final start = Recap.due(history, DateTime.now());
+    return start == null || _settings['recap_seen'] == dayKey(start)
+        ? null
+        : start;
+  }
+
+  Future<void> recapSeen(DateTime start) => set('recap_seen', dayKey(start));
+
   Units get units => Units(imperial: _settings['imperial'] == '1');
   BodyMetrics get body =>
       BodyMetrics(heightCm: heightCm, weightKg: weightKg, strideCm: strideCm);
@@ -260,10 +275,18 @@ class AppState extends ChangeNotifier {
       'imperial',
       'accent',
       'cup_ml',
+      'skip_rides',
+      'nudges',
+      'journey',
+      'journey_start',
     }.contains(key)) {
       await _configure();
     }
-    if (const {'water_reminders', 'walk_reminder'}.contains(key)) {
+    if (const {
+      'water_reminders',
+      'walk_reminder',
+      'weekly_recap',
+    }.contains(key)) {
       await _schedule();
     }
   }
@@ -405,14 +428,33 @@ class AppState extends ChangeNotifier {
         for (var h = 0; h < 24; h++)
           history.editAt(DateTime(now.year, now.month, now.day, h)),
       ],
+      skipRides: skipRides,
+      nudgeAt: nudges ? nudgeTimes(history, now) : null,
+      streak: history.currentStreak(now),
+      journey: journeyStart == null ? '' : journey?.name ?? '',
+      stops: [for (final s in journey?.stops ?? const <Stop>[]) (s.km, s.name)],
+      journeySteps: journeyStart == null
+          ? 0
+          : history.stepsSince(journeyStart!) - history.day(now).steps,
     );
   }
 
   Future<void> _schedule() => reminders.schedule(
     walkAt: walkReminder,
     water: waterReminders,
+    recap: weeklyRecap,
     now: DateTime.now(),
   );
+
+  /// Counts today's steps that were taken for the shaking of a ride.
+  Future<void> countRides() async {
+    final today = dayOf(DateTime.now());
+    await source.countSkipped(today);
+    final changed = history.merge(await source.hourly(today));
+    await db.putHours(changed);
+    notifyListeners();
+    await _reward();
+  }
 
   Future<void> setPaused(bool v) async {
     await sync();
@@ -547,7 +589,7 @@ class AppState extends ChangeNotifier {
   Future<void> syncHealth() => _share(() async {
     final now = _healthAt = DateTime.now();
     final own = access == StepAccess.granted
-        ? await source.hourly(DateTime(2000))
+        ? [for (final h in await source.hourly(DateTime(2000))) h.walked]
         : const <HourStat>[];
     var first = hourOf(now);
     for (final h in own) {

@@ -42,6 +42,7 @@ class SettingsScreen extends StatelessWidget {
           _profile(context, app),
           if (updater.supported) const HealthPanel(),
           _reminders(context, app),
+          if (app.source.hasCompanions) _counting(context, app),
           if (app.cloud.supported) const _CloudPanel(),
           _data(context, app),
           if (supportUrl.isNotEmpty) const SupportPanel(),
@@ -210,6 +211,30 @@ class SettingsScreen extends StatelessWidget {
               }
             },
           ),
+          if (app.source.hasCompanions)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Nudges'),
+              subtitle: const Text(
+                'At most one a day, around the time you usually walk, and never '
+                'after you reach your goal',
+              ),
+              value: app.nudges,
+              onChanged: (v) async {
+                if (v && !await allowed()) return;
+                await app.set('nudges', v ? null : '0');
+              },
+            ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Weekly recap'),
+            subtitle: const Text('Sundays at 18:00'),
+            value: app.weeklyRecap,
+            onChanged: (v) async {
+              if (v && !await allowed()) return;
+              await app.set('weekly_recap', v ? null : '0');
+            },
+          ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Drink water'),
@@ -227,6 +252,41 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _counting(BuildContext context, AppState app) => Panel(
+    title: 'Counting and widgets',
+    icon: Icons.directions_walk,
+    color: Hue.time,
+    child: Column(
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Leave out rides'),
+          subtitle: const Text(
+            'Steps do not count while you are on a motorbike or bicycle, or in '
+            'a car, bus or train',
+          ),
+          value: app.skipRides,
+          onChanged: (v) => app.set('skip_rides', v ? null : '0'),
+        ),
+        for (final (id, name, what) in const [
+          ('dial', 'dial widget', 'Your steps and goal'),
+          ('hours', 'day widget', 'Steps by hour and a water button'),
+          ('journey', 'journey widget', 'How far you have come'),
+          ('today', 'today widget', 'Steps, distance and calories'),
+        ])
+          _Row('Add the $name', what, () async {
+            final asked = await app.source.pinWidget(id);
+            if (!asked && context.mounted) {
+              toast(
+                context,
+                'Hold an empty spot on your home screen, then choose Widgets.',
+              );
+            }
+          }),
+      ],
+    ),
+  );
 
   Widget _look(BuildContext context, AppState app) => Panel(
     title: 'Appearance',

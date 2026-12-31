@@ -87,11 +87,20 @@ Days that already have more steps in the app are never lowered.
   calories, active time and an hourly chart
 - **A dial that is alive**: a mark for every percent of your goal, a wave when you
   walk, and a dot for where you usually are by now
+- **Rides do not count**: on a motorbike or bicycle, or in a car, bus or train,
+  false steps are left out by themselves, and one tap counts them after all
 - **Fix any hour yourself**: forgot your phone? Edit the steps by date and time
 - **Race your usual day**: see whether you are ahead, and where today is heading
 - **Quests, levels and badges**: three small quests a day, XP and 24 badges
 - **Reports** by day, week, month and year, an activity calendar, records and
   personal insights
+- **A weekly recap** in full-screen cards, ready to share
+- **Streaks with rest days**: every 7 goal days earn one, and it saves your streak
+  when you miss a day
+- **Nudges that know when to stop**: at most one a day, around the time you usually
+  walk, and never after you reach your goal
+- **Four home-screen widgets**: a dial, your day by hour with a water button, your
+  journey, and today in numbers
 - **Workouts**: walk, run, hike or cycle with a GPS route, pace, climb, time per
   kilometre and automatic pausing, or indoors without GPS
 - **Training plans**: First steps, Power walker and Couch to 5K, with a coach that
@@ -101,7 +110,7 @@ Days that already have more steps in the app are never lowered.
 - **Eleven virtual journeys** at their real length, over real ground in 3D
 - **Daily backup to your own Google Drive**, without giving the app access to your
   account, plus backup files and CSV export
-- **Shareable day card**, goals with streaks and reminders
+- **Shareable day card**, goals and reminders
 - Dark, light and pure black themes in six colours; metric or imperial
 
 ### Differences between the platforms
@@ -110,7 +119,8 @@ Days that already have more steps in the app are never lowered.
 |---|---|---|
 | How steps are counted | Hardware step counter, read by a background service | Core Motion |
 | Steps from before installing | No | Up to the last 7 days |
-| Live notification with a water button, goal alert, home-screen widget | Yes | No |
+| Live notification with a water button, goal alert, nudges, home-screen widgets | Yes | No |
+| Leaves out rides by itself | Yes, with Google Play services | Only what Core Motion filters |
 | Pause counting | Yes | No |
 | Coach without GPS | Yes | No, iOS suspends the app |
 | Samsung Health and others, through Health Connect | Yes | No |

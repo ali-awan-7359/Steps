@@ -38,6 +38,7 @@ class StepSource {
           hourOf(DateTime.fromMillisecondsSinceEpoch((r[0]! as num).toInt())),
           (r[1]! as num).toInt(),
           (r[2]! as num).toInt(),
+          r.length > 3 ? (r[3]! as num).toInt() : null,
         ),
     ];
   }
@@ -67,6 +68,12 @@ class StepSource {
     required List<int> edits,
     required int waterMl,
     required int cupMl,
+    required bool skipRides,
+    required List<int>? nudgeAt,
+    required int streak,
+    required String journey,
+    required List<(double, String)> stops,
+    required int journeySteps,
   }) async {
     if (!Platform.isAndroid) return;
     await _channel.invokeMethod('configure', {
@@ -79,8 +86,26 @@ class StepSource {
       'edits': edits.join(','),
       'waterMl': waterMl,
       'cupMl': cupMl,
+      'skipVehicle': skipRides,
+      'nudge': nudgeAt != null,
+      'nudgeAt': nudgeAt?.join(','),
+      'streak': streak,
+      'journeyName': journey,
+      'journeyStops': [for (final (km, name) in stops) '$km|$name'].join('\n'),
+      'journeySteps': journeySteps,
     });
   }
+
+  /// Nudges, ride detection and widgets need a service that never sleeps.
+  bool get hasCompanions => Platform.isAndroid;
+
+  /// Counts the steps left out during rides since [from] after all.
+  Future<void> countSkipped(DateTime from) =>
+      _channel.invokeMethod('countSkipped', from.millisecondsSinceEpoch);
+
+  /// Offers to put a widget on the home screen. False if that is impossible.
+  Future<bool> pinWidget(String name) async =>
+      await _channel.invokeMethod('pinWidget', name);
 
   Future<bool> isPaused() async =>
       Platform.isAndroid && await _channel.invokeMethod('isPaused');

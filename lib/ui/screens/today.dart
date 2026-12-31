@@ -16,10 +16,12 @@ import '../widgets/pace_chart.dart';
 import '../widgets/progress_ring.dart';
 import '../widgets/rolling_number.dart';
 import '../widgets/step_dial.dart';
+import '../widgets/streak.dart';
 import '../widgets/support.dart';
 import '../widgets/touch.dart';
 import '../widgets/update_card.dart';
 import 'journeys.dart';
+import 'recap.dart';
 import 'share_card.dart';
 
 class TodayScreen extends StatefulWidget {
@@ -58,7 +60,8 @@ class _TodayScreenState extends State<TodayScreen> {
     final suggestion = suggestGoal(app.history, now);
     final pace = paceReport(app.history, now);
     final t = Theme.of(context).textTheme;
-    final streak = app.history.currentStreak(now);
+    final streak = app.history.streak(now);
+    final recap = app.newRecap;
     final session = app.nextSession;
 
     return Scaffold(
@@ -88,9 +91,22 @@ class _TodayScreenState extends State<TodayScreen> {
         ),
         actions: [
           Semantics(
-            label: '$streak day streak',
+            label: '${streak.days} day streak',
+            button: true,
             excludeSemantics: true,
-            child: Pill(Icons.local_fire_department, '$streak', Hue.energy),
+            onTap: () => showStreak(context),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(24),
+              onTap: () => showStreak(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Pill(
+                  Icons.local_fire_department,
+                  '${streak.days}',
+                  Hue.energy,
+                ),
+              ),
+            ),
           ),
           IconButton(
             tooltip: 'Share today',
@@ -126,6 +142,25 @@ class _TodayScreenState extends State<TodayScreen> {
                 },
               ),
               const _AccessNotice(),
+              if (recap != null)
+                Panel(
+                  title: 'Your week in steps',
+                  icon: Icons.auto_awesome,
+                  color: Hue.sleep,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => openRecap(context, recap),
+                  child: const Text('See how your week went, card by card.'),
+                ),
+              if (streak.rested.contains(addDays(dayOf(now), -1)))
+                Panel(
+                  title: 'Your streak is safe',
+                  icon: Icons.bedtime,
+                  color: Hue.sleep,
+                  child: Text(
+                    'Yesterday was a rest day, so your ${streak.days}-day '
+                    'streak goes on. Rest days left: ${streak.rests}.',
+                  ),
+                ),
               _hero(context, app, day.steps, goal, pace?.differenceAt(now)),
               _week(context, app, now),
               TileGrid([
@@ -244,6 +279,7 @@ class _TodayScreenState extends State<TodayScreen> {
   ) {
     final c = Theme.of(context).colorScheme;
     final left = goal - steps;
+    final skipped = app.history.skippedOn(DateTime.now());
     return Column(
       children: [
         const SizedBox(height: 8),
@@ -310,6 +346,19 @@ class _TodayScreenState extends State<TodayScreen> {
               ),
             ],
           ),
+        if (skipped > 0)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.two_wheeler, size: 18, color: c.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Flexible(child: Note('${fmtInt(skipped)} left out while riding')),
+              TextButton(
+                onPressed: app.countRides,
+                child: const Text('Count them'),
+              ),
+            ],
+          ),
         const SizedBox(height: 8),
       ],
     );
@@ -318,6 +367,7 @@ class _TodayScreenState extends State<TodayScreen> {
   Widget _week(BuildContext context, AppState app, DateTime now) {
     final c = Theme.of(context).colorScheme;
     final start = weekStart(now);
+    final rested = app.history.streak(now).rested;
     return Panel(
       child: Row(
         children: [
@@ -331,7 +381,8 @@ class _TodayScreenState extends State<TodayScreen> {
                   return Semantics(
                     label:
                         '${weekdayNames[i]}, '
-                        '${app.history.day(d).steps} steps',
+                        '${app.history.day(d).steps} steps'
+                        '${rested.contains(d) ? ', rest day' : ''}',
                     excludeSemantics: true,
                     child: Column(
                       spacing: 8,
@@ -349,7 +400,11 @@ class _TodayScreenState extends State<TodayScreen> {
                           fraction: f,
                           size: 32,
                           stroke: 5,
-                          child: f >= 1 ? const Icon(Icons.check) : null,
+                          child: f >= 1
+                              ? const Icon(Icons.check)
+                              : rested.contains(d)
+                              ? const Icon(Icons.bedtime, color: Hue.sleep)
+                              : null,
                         ),
                       ],
                     ),

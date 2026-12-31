@@ -196,17 +196,20 @@ void main() {
         case _:
           h.merge([HourStat(hour, rnd.nextInt(4000), 1000)]);
       }
-      var best = 0, run = 0, met = 0, streak = 0;
+      var best = 0, run = 0, met = 0, rests = 0;
       for (final d in h.range(addDays(today, -45), addDays(today, 1))) {
-        final ok = h.metGoal(d.day);
-        if (ok) met++;
-        run = ok ? run + 1 : 0;
+        if (h.metGoal(d.day)) {
+          met++;
+          run++;
+          if (run % 7 == 0 && rests < 2) rests++;
+        } else if (d.day != today) {
+          rests > 0 ? rests-- : run = 0;
+        }
         best = math.max(best, run);
-        streak = ok || d.day != today ? run : streak;
       }
       expect(
         (h.longestStreak(now), h.goalDays, h.currentStreak(now)),
-        (best, met, streak),
+        (best, met, run),
         reason: 'change $i',
       );
     }

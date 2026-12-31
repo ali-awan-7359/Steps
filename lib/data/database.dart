@@ -11,7 +11,7 @@ class AppDatabase {
 
   /// Columns of every table, in the order used by backups.
   static const tables = {
-    'hourly': ['hour', 'steps', 'active_ms'],
+    'hourly': ['hour', 'steps', 'active_ms', 'skipped'],
     'goals': ['day', 'goal'],
     'water': ['id', 'at', 'ml'],
     'weights': ['day', 'kg'],
@@ -35,11 +35,14 @@ class AppDatabase {
   static const _version3 =
       'CREATE TABLE edits(hour INTEGER PRIMARY KEY, steps INTEGER NOT NULL)';
 
+  static const _version4 =
+      'ALTER TABLE hourly ADD COLUMN skipped INTEGER NOT NULL DEFAULT 0';
+
   static Future<AppDatabase> open([String path = 'steps.db']) async =>
       AppDatabase._(
         await openDatabase(
           path,
-          version: 3,
+          version: 4,
           onUpgrade: (db, from, _) async {
             if (from < 2) {
               for (final sql in _version2) {
@@ -47,6 +50,7 @@ class AppDatabase {
               }
             }
             if (from < 3) await db.execute(_version3);
+            if (from < 4) await db.execute(_version4);
           },
           onCreate: (db, _) async {
             for (final sql in [
@@ -65,6 +69,7 @@ class AppDatabase {
               'CREATE TABLE settings(k TEXT PRIMARY KEY, v TEXT NOT NULL)',
               ..._version2,
               _version3,
+              _version4,
             ]) {
               await db.execute(sql);
             }
@@ -80,6 +85,7 @@ class AppDatabase {
         hourOf(DateTime.fromMillisecondsSinceEpoch(r['hour']! as int)),
         r['steps']! as int,
         r['active_ms']! as int,
+        r['skipped']! as int,
       ),
   ];
 
@@ -90,6 +96,7 @@ class AppDatabase {
         'hour': h.hour.millisecondsSinceEpoch,
         'steps': h.steps,
         'active_ms': h.activeMs,
+        'skipped': h.skipped ?? 0,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
     await b.commit(noResult: true);
