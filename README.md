@@ -67,7 +67,7 @@ Four widgets for Android: the dial, your day by hour with a button that adds a
 glass of water, your journey, and today in numbers. Add them from the settings.
 
 <p align="center">
-  <img src="docs/pictures/widgets.png" alt="The four home-screen widgets" width="760">
+  <img src="docs/pictures/home-widgets.png" alt="The four home-screen widgets" width="760">
 </p>
 
 ## A look around

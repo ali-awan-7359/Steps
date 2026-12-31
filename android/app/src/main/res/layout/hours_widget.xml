@@ -1,62 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/root"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_background"
-    android:orientation="vertical"
-    android:padding="16dp">
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical">
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-            <TextView
-            android:id="@+id/steps"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-black"
-            android:maxLines="1"
-            android:text="6,248"
-            android:textColor="#FFFFFF"
-            android:textSize="26sp" />
-            <TextView
-            android:id="@+id/status"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:text="1,752 to go"
-            android:textColor="#DDD7CB"
-            android:textSize="13sp" />
-        </LinearLayout>
-        <TextView
-            android:id="@+id/water"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:text="+ 250 ml"
-            android:textColor="#161412"
-            android:textSize="14sp"
-            android:background="@drawable/water_button"
-            android:gravity="center"
-            android:minHeight="48dp"
-            android:paddingHorizontal="16dp" />
-    </LinearLayout>
+    android:layout_height="match_parent">
     <ImageView
-        android:id="@+id/hours"
+        android:id="@+id/picture"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="10dp"
-        android:layout_weight="1"
-        android:contentDescription="Steps by hour"
+        android:layout_height="match_parent"
+        android:contentDescription="Steps"
         android:scaleType="fitXY" />
-</LinearLayout>
+    <ImageView
+        android:id="@+id/water"
+        android:layout_width="116dp"
+        android:layout_height="68dp"
+        android:layout_gravity="top|end"
+        android:contentDescription="Add water"
+        android:paddingStart="8dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="10dp"
+        android:scaleType="fitXY" />
+</FrameLayout>

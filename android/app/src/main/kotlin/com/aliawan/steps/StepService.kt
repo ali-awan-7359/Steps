@@ -16,7 +16,9 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -29,6 +31,14 @@ class StepService : Service(), SensorEventListener {
     private lateinit var store: StepStore
     private lateinit var notifications: NotificationManager
     private var lastShown = 0L
+    private var lastDrawn = 0L
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** Widgets are whole pictures, so they are drawn less often than the notification. */
+    private val draw = Runnable {
+        lastDrawn = SystemClock.elapsedRealtime()
+        StepWidget.update(this, TodayStats.load(this))
+    }
 
     private val clockChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = show(force = true)
@@ -90,6 +100,7 @@ class StepService : Service(), SensorEventListener {
     override fun onDestroy() {
         getSystemService(SensorManager::class.java).unregisterListener(this)
         unregisterReceiver(clockChanges)
+        handler.removeCallbacks(draw)
         store.flush()
         super.onDestroy()
     }
@@ -111,7 +122,9 @@ class StepService : Service(), SensorEventListener {
         lastShown = now
         val today = TodayStats.load(this)
         notifications.notify(ID_LIVE, StepNotification.build(this, CH_LIVE, today))
-        StepWidget.update(this, today)
+        val wait = lastDrawn + DRAW_EVERY_MS - now
+        handler.removeCallbacks(draw)
+        if (force || wait <= 0) draw.run() else handler.postDelayed(draw, wait)
         celebrate(today.steps)
     }
 
@@ -143,6 +156,7 @@ class StepService : Service(), SensorEventListener {
         private const val ID_LIVE = 7001
         private const val ID_GOAL = 7002
         private const val SHOW_EVERY_MS = 3_000L
+        private const val DRAW_EVERY_MS = 15_000L
         private const val MAX_BATCH_AGE_MS = 86_400_000L
 
         fun format(n: Long): String = NumberFormat.getIntegerInstance().format(n)

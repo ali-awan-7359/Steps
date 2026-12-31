@@ -435,7 +435,7 @@ class AppState extends ChangeNotifier {
       nudgeAt: nudges ? nudgeTimes(history, now) : null,
       streak: history.currentStreak(now),
       journey: journeyStart == null ? '' : journey?.name ?? '',
-      stops: [for (final s in journey?.stops ?? const <Stop>[]) (s.km, s.name)],
+      stops: [for (final s in journey?.stops ?? const <Stop>[]) (s.km, s.name, s.height)],
       journeySteps: journeyStart == null
           ? 0
           : history.stepsSince(journeyStart!) - history.day(now).steps,

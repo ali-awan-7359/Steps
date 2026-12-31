@@ -56,7 +56,7 @@ class FakeSource implements StepSource {
     required List<int>? nudgeAt,
     required int streak,
     required String journey,
-    required List<(double, String)> stops,
+    required List<(double, String, double)> stops,
     required int journeySteps,
   }) async {
     this.nudgeAt = nudgeAt;

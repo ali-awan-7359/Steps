@@ -4,7 +4,7 @@
     android:initialLayout="@layout/hours_widget"
     android:minWidth="250dp"
     android:minHeight="110dp"
-    android:previewLayout="@layout/hours_widget"
+    android:previewImage="@drawable/preview_hours"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"

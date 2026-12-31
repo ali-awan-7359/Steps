@@ -3,6 +3,7 @@ package com.aliawan.steps
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Typeface
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.RemoteViews
@@ -88,27 +89,31 @@ class LooksTest {
         assertEquals(250L, WaterLog.today(context, now))
     }
 
+    /** In every size people are likely to choose. */
     @Test
     @Config(qualifiers = "w412dp-h915dp-xxhdpi")
-    fun widget() {
-        draw(StepWidget.views(context, stats()), "widget", 260, 0)
-    }
-
-    @Test
-    @Config(qualifiers = "w412dp-h915dp-xxhdpi")
-    fun otherWidgets() {
-        StepStore.prefs(context).edit().putString("journeyName", "K2 Base Camp")
-            .putString("journeyStops", "0|Askole\n22|Jhula\n42|Paiju\n89|K2 Base Camp").putLong("journeySteps", 50_000)
-            .putFloat("strideM", 0.7f).commit()
-        val s = stats()
-        // Clear around the rounded corners, for the picture in the README.
-        val clear = 0
-        draw(StepWidget.dial(context, s), "widget-dial", 150, clear, 150)
-        val hours = draw(StepWidget.hours(context, s), "widget-hours", 330, clear, 160)
+    fun widgets() {
+        WidgetArt.font = Typeface.createFromFile(System.getProperty("font")!!)
+        StepStore.prefs(context).edit().putString("journeyName", "K2 Base Camp").putString(
+            "journeyStops",
+            "0|Askole|3040\n38.8|Paiju|3450\n55.9|Urdukas|4050\n78|Concordia|4600\n89|K2 Base Camp|5000",
+        ).putLong("journeySteps", 65_000).putFloat("strideM", 0.7f).commit()
+        val full = stats()
+        val part = LongArray(24).also { longArrayOf(120, 900, 1600, 400, 300, 700, 1100, 500, 350).copyInto(it, 7) }
+        val s = TodayStats(context, part.sum(), 56 * 60_000L, part, false)
+        for (kind in StepWidget.Kind.entries) {
+            for ((w, h) in listOf(160 to 72, 160 to 160, 250 to 80, 350 to 72, 350 to 110, 350 to 170, 350 to 350)) {
+                draw(StepWidget.views(context, kind, s, w.toFloat(), h.toFloat()), "w-$kind-${w}x$h", w, 0, h)
+            }
+        }
+        draw(StepWidget.views(context, StepWidget.Kind.DIAL, full), "w-DIAL-won", 160, 0, 160)
+        val hours = draw(StepWidget.views(context, StepWidget.Kind.HOURS, s), "w-HOURS", 330, 0, 170)
         assertTrue(hours.findViewById<View>(R.id.water).hasOnClickListeners())
-        val journey = draw(StepWidget.journey(context, s), "widget-journey", 330, clear, 88)
-        assertEquals("40.9 of 89 km", journey.findViewById<TextView>(R.id.status).text)
-        assertEquals("Next: Paiju, 1.1 km", journey.findViewById<TextView>(R.id.detail).text)
+        val journey = draw(StepWidget.views(context, StepWidget.Kind.JOURNEY, s), "w-JOURNEY", 330, 0, 110)
+        assertEquals(
+            "K2 Base Camp, 49.7 of 89 km. Urdukas in 6.2 km",
+            journey.findViewById<View>(R.id.picture).contentDescription,
+        )
     }
 
     @Test

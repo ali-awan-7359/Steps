@@ -72,7 +72,7 @@ class StepSource {
     required List<int>? nudgeAt,
     required int streak,
     required String journey,
-    required List<(double, String)> stops,
+    required List<(double, String, double)> stops,
     required int journeySteps,
   }) async {
     if (!Platform.isAndroid) return;
@@ -91,7 +91,9 @@ class StepSource {
       'nudgeAt': nudgeAt?.join(','),
       'streak': streak,
       'journeyName': journey,
-      'journeyStops': [for (final (km, name) in stops) '$km|$name'].join('\n'),
+      'journeyStops': [
+        for (final (km, name, height) in stops) '$km|$name|$height',
+      ].join('\n'),
       'journeySteps': journeySteps,
     });
   }

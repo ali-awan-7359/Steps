@@ -42,6 +42,7 @@ android {
     packaging.jniLibs.useLegacyPackaging = true
 
     testOptions.unitTests.isIncludeAndroidResources = true
+    testOptions.unitTests.all { it.systemProperty("font", rootProject.file("../assets/fonts/Archivo.ttf").path) }
 
     signingConfigs {
         if (!releaseKey.isEmpty) {

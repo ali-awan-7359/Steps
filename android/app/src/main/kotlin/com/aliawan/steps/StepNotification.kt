@@ -8,7 +8,7 @@ import androidx.core.app.NotificationCompat
 import java.util.Locale
 
 /** Today in numbers, worked out from the settings the app saved for us. */
-class TodayStats(context: Context, val steps: Long, val activeMs: Long, val hours: LongArray, val paused: Boolean, riding: Boolean = false) {
+class TodayStats(context: Context, val steps: Long, val activeMs: Long, val hours: LongArray, val paused: Boolean, val riding: Boolean = false) {
     private val prefs = StepStore.prefs(context)
     val goal = prefs.getInt("goal", StepService.DEFAULT_GOAL).coerceAtLeast(1)
     val accent = prefs.getInt("accent", 0xFFFF6B2C.toInt())
