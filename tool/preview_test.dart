@@ -17,10 +17,15 @@ import 'package:steps/logic/dates.dart';
 import 'package:steps/logic/journey_map.dart';
 import 'package:steps/logic/journeys.dart';
 import 'package:steps/logic/plans.dart';
+import 'package:steps/logic/recap.dart';
+import 'package:steps/logic/story.dart';
 import 'package:steps/logic/win.dart';
 import 'package:steps/ui/screens/journeys.dart';
 import 'package:steps/ui/screens/recap.dart';
+import 'package:steps/ui/screens/share_story.dart';
+import 'package:steps/ui/stories.dart';
 import 'package:steps/ui/theme.dart';
+import 'package:steps/ui/widgets/story_art.dart';
 import 'package:steps/main.dart';
 import 'package:steps/services/workout_tracker.dart';
 
@@ -156,12 +161,16 @@ void main() {
     }
   });
 
-  Future<void> save(WidgetTester tester, String name) async {
+  Future<void> save(
+    WidgetTester tester,
+    String name, [
+    double scale = 1.5,
+  ]) async {
     final layer = tester.renderObject<RenderRepaintBoundary>(
       find.byKey(const Key('shot')),
     );
     await tester.runAsync(() async {
-      final image = await layer.toImage(pixelRatio: 1.5);
+      final image = await layer.toImage(pixelRatio: scale);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       File('build/looks/$name.png')
         ..createSync(recursive: true)
@@ -510,6 +519,97 @@ void main() {
       await tester.tapAt(const Offset(300, 400));
       await tester.pumpAndSettle();
     }
+  });
+
+  // Every story design at full size, for each colour of paper in turn.
+  testWidgets('story', (tester) async {
+    await maps(tester);
+    final app = await demo();
+    final now = DateTime.now();
+    await app.setGoal(3000);
+    final stories = {
+      'day': dayStory(app),
+      'week': weekStory(
+        app,
+        Recap(app.history, addDays(weekStart(now), -7), now),
+      ),
+      'streak-4': streakStory(4),
+      'streak-37': streakStory(37),
+      'streak-365': streakStory(365),
+      'badge': badgeStory(app.awards[3]),
+      'level': levelStory(app),
+      'journey': journeyStory(app)!,
+      for (final id in ['k2', 'moon', 'manhattan'])
+        id: Story(
+          name: id,
+          over: 'I have walked to',
+          big: Journey.byId(id)!.stops[2].name,
+          under: '${Journey.byId(id)!.stops[2].km.round()} km',
+          note: '${Journey.byId(id)!.name}, a virtual journey',
+          words: '',
+          journey: Journey.byId(id),
+          doneKm: Journey.byId(id)!.stops[2].km,
+        ),
+    };
+    final photo = MemoryImage(
+      File('assets/journeys/k2.webp').readAsBytesSync(),
+    );
+    tester.view.physicalSize = StoryArt.size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final papers = Paper.all(accents.first);
+    var n = 0;
+    for (final MapEntry(key: id, value: story) in stories.entries) {
+      for (final d in StoryDesign.of(story)) {
+        if (d == StoryDesign.photo && id != 'day' && id != 'badge') continue;
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            debugShowCheckedModeBanner: false,
+            theme: buildTheme(0, Brightness.dark),
+            home: RepaintBoundary(
+              key: const Key('shot'),
+              child: StoryArt(
+                story,
+                design: d,
+                paper:
+                    papers[switch ('$id-${d.name}') {
+                      'day-dial' => 0,
+                      'streak-37-tally' => 2,
+                      'week-bars' => 3,
+                      'level-medal' => 6,
+                      _ when d == StoryDesign.place => 1,
+                      _ => n++ % 4,
+                    }],
+                photo: photo,
+              ),
+            ),
+          ),
+        );
+        await tester.runAsync(
+          () => precacheImage(photo, tester.element(find.byType(StoryArt))),
+        );
+        await tester.pumpAndSettle();
+        await save(tester, 'story/$id-${d.name}', 3);
+      }
+    }
+    final icon = File(
+      'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png',
+    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('steps/stories'),
+      (_) async => {
+        'save': true,
+        'apps': [
+          for (final n in ['Instagram', 'WhatsApp'])
+            {'id': n, 'name': n, 'icon': icon.readAsBytesSync()},
+        ],
+      },
+    );
+    await open(tester, app, 892);
+    openStory(tester.element(find.byType(Scaffold).last), stories['day']!);
+    await tester.pumpAndSettle();
+    await save(tester, 'story/screen');
   });
 
   testWidgets('light', (tester) async {

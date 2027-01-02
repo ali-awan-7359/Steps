@@ -19,7 +19,7 @@ class Celebrate extends StatefulWidget {
   });
 
   final ValueNotifier<Win?> win;
-  final VoidCallback onShare;
+  final ValueChanged<Win> onShare;
   final Widget child;
 
   @override
@@ -228,7 +228,7 @@ class _CelebrateState extends State<Celebrate>
                                   ),
                                   onPressed: () {
                                     _close();
-                                    widget.onShare();
+                                    widget.onShare(win);
                                   },
                                   icon: const Icon(Icons.ios_share),
                                 ),

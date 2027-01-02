@@ -4,12 +4,14 @@ import '../../app_state.dart';
 import '../../logic/metrics.dart';
 import '../../services/updater.dart';
 import '../../services/workout_tracker.dart';
+import '../stories.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/medal.dart';
 import '../widgets/progress_ring.dart';
 import 'journeys.dart';
 import 'settings.dart';
+import 'share_story.dart';
 
 class YouScreen extends StatelessWidget {
   const YouScreen({super.key, required this.tracker, required this.updater});
@@ -124,7 +126,7 @@ class _LevelCard extends StatelessWidget {
         color: Look.of(context).accent.color,
       ),
       child: Row(
-        spacing: 20,
+        spacing: 14,
         children: [
           Container(
             decoration: const BoxDecoration(
@@ -173,6 +175,12 @@ class _LevelCard extends StatelessWidget {
               ],
             ),
           ),
+          IconButton(
+            tooltip: 'Share my level',
+            color: onAccent,
+            icon: const Icon(Icons.ios_share),
+            onPressed: () => openStory(context, levelStory(app)),
+          ),
         ],
       ),
     );
@@ -189,30 +197,39 @@ class AchievementsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Badges')),
       body: PageList(
         children: [
+          const Note('Tap a badge you earned to share it.'),
           TileGrid([
             for (final a in awards)
               Semantics(
-                label: a.done ? 'Earned' : 'Not earned yet',
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Column(
-                    children: [
-                      Medal(a),
-                      const SizedBox(height: 8),
-                      Text(
-                        a.title,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        a.detail,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                label: a.done ? 'Earned, share it' : 'Not earned yet',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: a.done
+                      ? () => openStory(context, badgeStory(a))
+                      : null,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Column(
+                      children: [
+                        Medal(a),
+                        const SizedBox(height: 8),
+                        Text(
+                          a.title,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                      ),
-                    ],
+                        Text(
+                          a.detail,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

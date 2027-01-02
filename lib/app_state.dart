@@ -211,14 +211,60 @@ class AppState extends ChangeNotifier {
               reached.last.name,
               detail: 'You got there on foot: ${j.name}',
               big: true,
+              arrival: true,
             ),
           );
         }
       }
     }
+    await _newBadges(wins);
     if (wins.isEmpty) return;
     celebration.value = wins.where((w) => w.big).firstOrNull ?? wins.first;
     notifyListeners();
+  }
+
+  /// Adds badges earned since the last look to [wins].
+  Future<void> _newBadges(List<Win> wins) async {
+    final earned = awards.where((a) => a.done).toList();
+    final before = _settings['badges_seen'];
+    final seen = {...?before?.split('|')};
+    final fresh = [
+      for (final a in earned)
+        if (!seen.contains(a.title)) a,
+    ];
+    if (fresh.isEmpty && before != null) return;
+    final all = {...seen, for (final a in fresh) a.title}.join('|');
+    _settings['badges_seen'] = all;
+    await db.setSetting('badges_seen', all);
+    // Silent the first time, when there may be many from before.
+    if (fresh.isEmpty || before == null) return;
+    final i = wins.indexWhere((w) => w.big);
+    if (i < 0) {
+      final others = fresh.length - 1;
+      wins.add(
+        Win(
+          fresh.last.title,
+          detail: [
+            'New badge: ${fresh.last.detail}',
+            if (others > 0) 'and $others more',
+          ].join('\n'),
+          big: true,
+          badge: fresh.last,
+        ),
+      );
+      return;
+    }
+    final w = wins[i];
+    wins[i] = Win(
+      w.title,
+      number: w.number,
+      detail: [
+        if (w.detail case final d? when d.isNotEmpty) d,
+        for (final a in fresh.reversed.take(2)) 'New badge: ${a.title}',
+      ].join('\n'),
+      big: true,
+      arrival: w.arrival,
+    );
   }
 
   // --- Journey --------------------------------------------------------------
@@ -230,6 +276,9 @@ class AppState extends ChangeNotifier {
     for (final id in (_settings['journeys_done'] ?? '').split(','))
       if (id.isNotEmpty) id,
   };
+
+  /// Whether the user knows how to add the link on Instagram.
+  bool get storyHintSeen => _settings['story_hint'] == '1';
 
   /// Kilometres on an ordinary day, from the last four weeks.
   double get usualKm {
@@ -435,7 +484,10 @@ class AppState extends ChangeNotifier {
       nudgeAt: nudges ? nudgeTimes(history, now) : null,
       streak: history.currentStreak(now),
       journey: journeyStart == null ? '' : journey?.name ?? '',
-      stops: [for (final s in journey?.stops ?? const <Stop>[]) (s.km, s.name, s.height)],
+      stops: [
+        for (final s in journey?.stops ?? const <Stop>[])
+          (s.km, s.name, s.height),
+      ],
       journeySteps: journeyStart == null
           ? 0
           : history.stepsSince(journeyStart!) - history.day(now).steps,

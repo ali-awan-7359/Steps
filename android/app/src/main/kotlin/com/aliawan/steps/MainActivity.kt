@@ -20,6 +20,7 @@ class MainActivity : FlutterActivity() {
     private val updater by lazy { UpdateInstaller(this) }
     private val health by lazy { HealthBridge(this) }
     private val backup by lazy { BackupFile(this) }
+    private val stories by lazy { StoryShare(this) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -30,6 +31,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, "steps/updater").setMethodCallHandler(updater::handle)
         MethodChannel(messenger, "steps/health").setMethodCallHandler(health::handle)
         MethodChannel(messenger, "steps/backup").setMethodCallHandler(backup::handle)
+        MethodChannel(messenger, "steps/stories").setMethodCallHandler(stories::handle)
         EventChannel(messenger, "steps/live").setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
                 StepStore.get(this@MainActivity).listener = { events.success(null) }

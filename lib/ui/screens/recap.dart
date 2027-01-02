@@ -6,7 +6,8 @@ import '../../logic/dates.dart';
 import '../../logic/metrics.dart';
 import '../../logic/recap.dart';
 import '../theme.dart';
-import 'share_card.dart';
+import '../stories.dart';
+import 'share_story.dart';
 
 void openRecap(BuildContext context, DateTime start) => Navigator.push(
   context,
@@ -16,8 +17,7 @@ void openRecap(BuildContext context, DateTime start) => Navigator.push(
   ),
 );
 
-/// A week told in full-screen cards. Tap or swipe to go on; every card can be
-/// shared as a picture.
+/// A week told in full-screen cards. Tap or swipe to go on.
 class RecapScreen extends StatefulWidget {
   const RecapScreen(this.start, {super.key});
 
@@ -30,7 +30,6 @@ class RecapScreen extends StatefulWidget {
 
 class _RecapScreenState extends State<RecapScreen> {
   final _pages = PageController();
-  final _keys = List.generate(5, (_) => GlobalKey());
   int _at = 0;
   bool _seen = false;
 
@@ -54,7 +53,7 @@ class _RecapScreenState extends State<RecapScreen> {
   void _go(int by) {
     final to = _at + by;
     if (to < 0) return;
-    if (to >= _keys.length) return Navigator.pop(context);
+    if (to >= 5) return Navigator.pop(context);
     HapticFeedback.selectionClick();
     if (MediaQuery.disableAnimationsOf(context)) return _pages.jumpToPage(to);
     _pages.animateToPage(
@@ -195,10 +194,7 @@ class _RecapScreenState extends State<RecapScreen> {
               child: PageView(
                 controller: _pages,
                 onPageChanged: (i) => setState(() => _at = i),
-                children: [
-                  for (final (i, c) in cards.indexed)
-                    RepaintBoundary(key: _keys[i], child: c),
-                ],
+                children: [for (final c in cards) RepaintBoundary(child: c)],
               ),
             ),
             SafeArea(
@@ -239,12 +235,9 @@ class _RecapScreenState extends State<RecapScreen> {
                         foregroundColor: Colors.white,
                         minimumSize: const Size(160, 52),
                       ),
-                      onPressed: () => sharePicture(
-                        _keys[_at],
-                        'steps-week-${dayKey(widget.start)}.png',
-                      ),
+                      onPressed: () => openStory(context, weekStory(app, r)),
                       icon: const Icon(Icons.ios_share),
-                      label: const Text('Share this card'),
+                      label: const Text('Share my week'),
                     ),
                   ],
                 ),

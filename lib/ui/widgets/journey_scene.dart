@@ -20,6 +20,7 @@ class JourneyScene extends StatefulWidget {
     this.selected,
     this.height = 300,
     this.live = true,
+    this.sharp = false,
   });
 
   final Journey journey;
@@ -33,6 +34,9 @@ class JourneyScene extends StatefulWidget {
 
   /// False for a still picture, as in lists.
   final bool live;
+
+  /// Gives a still picture the full detail and the name pins.
+  final bool sharp;
 
   @override
   State<JourneyScene> createState() => _JourneySceneState();
@@ -70,7 +74,7 @@ class _JourneySceneState extends State<JourneyScene>
     _turn.value = _rest;
     _km.value = _home;
     if (_still) _fly.value = 1;
-    final small = !widget.live;
+    final small = !widget.live && !widget.sharp;
     final map = JourneyMap.ready(j, small: small);
     if (map != null) {
       _show(map);
@@ -188,7 +192,7 @@ class _JourneySceneState extends State<JourneyScene>
                     turn: _turn,
                     doneKm: widget.doneKm,
                     selected: widget.selected,
-                    labels: widget.live,
+                    labels: widget.live || widget.sharp,
                     accent: Look.of(context).accent.color,
                     earth: t.brightness == Brightness.dark
                         ? const Color(0xFF2B2622)

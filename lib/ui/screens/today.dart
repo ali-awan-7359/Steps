@@ -22,7 +22,8 @@ import '../widgets/touch.dart';
 import '../widgets/update_card.dart';
 import 'journeys.dart';
 import 'recap.dart';
-import 'share_card.dart';
+import '../stories.dart';
+import 'share_story.dart';
 
 class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key, required this.updater, required this.onTrain});
@@ -111,10 +112,7 @@ class _TodayScreenState extends State<TodayScreen> {
           IconButton(
             tooltip: 'Share today',
             icon: const Icon(Icons.ios_share),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const ShareScreen()),
-            ),
+            onPressed: () => openStory(context, dayStory(app)),
           ),
         ],
       ),

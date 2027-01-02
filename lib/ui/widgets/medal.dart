@@ -44,10 +44,53 @@ class Medal extends StatelessWidget {
   }
 }
 
-class _MedalPainter extends CustomPainter {
-  _MedalPainter(this.fill, this.progress, this.ink);
+/// An earned badge in any colours, for pictures. [text] takes the place of the
+/// icon.
+class Emblem extends StatelessWidget {
+  const Emblem(
+    this.kind, {
+    super.key,
+    required this.size,
+    this.fill,
+    this.ink = onAccent,
+    this.text,
+  });
 
-  final Color fill, ink;
+  final BadgeKind kind;
+  final double size;
+
+  /// The badge's own colour when null.
+  final Color? fill;
+  final Color ink;
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = _style(kind);
+    return SizedBox.square(
+      dimension: size,
+      child: CustomPaint(
+        painter: _MedalPainter(fill ?? color, null, color, ink),
+        child: text == null
+            ? Icon(icon, size: size * .46, color: ink)
+            : Padding(
+                padding: EdgeInsets.all(size * .24),
+                child: FittedBox(
+                  child: Text(
+                    text!,
+                    style: TextStyle(color: ink, fontVariations: wide),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _MedalPainter extends CustomPainter {
+  _MedalPainter(this.fill, this.progress, this.ink, [this.rim = onAccent]);
+
+  final Color fill, ink, rim;
   final double? progress;
 
   Path _hexagon(Offset c, double r) {
@@ -78,8 +121,8 @@ class _MedalPainter extends CustomPainter {
           _hexagon(c, r * .8),
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = onAccent.withValues(alpha: .35),
+            ..strokeWidth = math.max(2, size.width / 60)
+            ..color = rim.withValues(alpha: .35),
         );
       return;
     }
@@ -97,5 +140,5 @@ class _MedalPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MedalPainter o) =>
-      o.fill != fill || o.progress != progress;
+      o.fill != fill || o.rim != rim || o.progress != progress;
 }

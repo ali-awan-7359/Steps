@@ -422,7 +422,7 @@ void main() {
         theme: buildTheme(0, Brightness.dark),
         home: Celebrate(
           win: win,
-          onShare: () => shared++,
+          onShare: (_) => shared++,
           child: const Scaffold(body: Text('Home')),
         ),
       ),

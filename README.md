@@ -43,11 +43,26 @@ every step you take moves you on.
 ## Your week, card by card
 
 Every Sunday evening the app looks back on your week: how far you came, your best
-day and the goals you reached. Each card can be shared as a picture.
+day and the goals you reached, ready to share.
 
 <p align="center">
   <img src="docs/pictures/weekly-recap.png" alt="The weekly recap: total steps, best day, distance, goals reached and a summary" width="100%">
 </p>
+
+## Made for your story
+
+Your day, week, streak, a badge, your level or a place on your journey becomes a
+picture for Instagram, WhatsApp, Facebook or Snapchat. Swipe between designs, pick
+one of eight colours, or put the numbers on your own photo.
+
+<p align="center">
+  <img src="docs/pictures/stories.png" alt="Five story pictures: a goal reached, a streak in tally marks, a place on a journey, a badge and a week" width="100%">
+</p>
+
+Every picture carries a code that leads to the
+[download page](https://ali-awan-7359.github.io/Steps). On WhatsApp the link goes
+along under the picture. On Instagram the app copies it, and you paste it into a
+*Link* sticker, because Instagram lets no other app add one.
 
 ## It knows a ride from a walk
 
@@ -87,8 +102,8 @@ glass of water without opening the app:
 
 ## Download
 
-**[Get the latest Android version](https://github.com/ali-awan-7359/Steps/releases/latest)**:
-download the `.apk` file under *Assets* and open it on your phone. Android asks you
+**[Get the latest Android version](https://ali-awan-7359.github.io/Steps)**: download
+it on your phone and open the file. Android asks you
 to allow installs from your browser or file manager the first time.
 
 After that the app updates itself: it looks for a new version when it starts and
@@ -122,7 +137,8 @@ Days that already have more steps in the app are never lowered.
   false steps are left out by themselves, and one tap counts them after all
 - **Fix any hour yourself**: forgot your phone? Edit the steps by date and time
 - **Race your usual day**: see whether you are ahead, and where today is heading
-- **Quests, levels and badges**: three small quests a day, XP and 24 badges
+- **Quests, levels and badges**: three small quests a day, XP and 24 badges, each
+  celebrated when you earn it
 - **Reports** by day, week, month and year, an activity calendar, records and
   personal insights
 - **A weekly recap** in full-screen cards, ready to share
@@ -141,7 +157,7 @@ Days that already have more steps in the app are never lowered.
 - **Eleven virtual journeys** at their real length, over real ground in 3D
 - **Daily backup to your own Google Drive**, without giving the app access to your
   account, plus backup files and CSV export
-- **Shareable day card**, goals and reminders
+- **Pictures for your story** in seven designs, goals and reminders
 - Dark, light and pure black themes in six colours; metric or imperial
 
 ### Differences between the platforms
@@ -157,6 +173,7 @@ Days that already have more steps in the app are never lowered.
 | Samsung Health and others, through Health Connect | Yes | No |
 | Daily backup to Google Drive | Yes | No, but backup files work |
 | Updates from inside the app | Yes | No |
+| Opens Instagram, WhatsApp, Facebook and Snapchat directly | Yes | No, through the share sheet |
 
 Not included: sync with Apple Health, and a smartwatch app.
 
@@ -192,6 +209,7 @@ tool/release.sh "What is new"
 
 It tests, builds, checks the signature and publishes a GitHub release. Installed
 apps find it on their next start, or under *You > Settings > Check for updates*.
+The page in `docs/index.html` always offers the newest one.
 Keep a safe copy of the signing key: without it, no update can be installed over
 the existing app.
 

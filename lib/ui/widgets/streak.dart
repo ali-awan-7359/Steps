@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_state.dart';
 import '../../logic/history.dart';
 import '../theme.dart';
+import '../screens/share_story.dart';
+import '../stories.dart';
 import 'common.dart';
 
 /// Explains the streak and the rest days that protect it.
@@ -80,6 +82,12 @@ class _StreakSheet extends StatelessWidget {
                 '${s.untilNext == 1 ? 'day' : 'days'}.',
               ),
             ],
+            if (s.days > 1)
+              MainButton(
+                label: 'Share my streak',
+                icon: Icons.ios_share,
+                onPressed: () => openStory(context, streakStory(s.days)),
+              ),
             const Note(
               'Every 7 goal days in a streak earn a rest day, and you can keep '
               'two. If you miss a day, one is used by itself and your streak '

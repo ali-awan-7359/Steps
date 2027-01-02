@@ -34,6 +34,8 @@ TOOLS="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)"
   fail "the APK has the wrong version"
 
 cp "$APK" "build/steps-$VERSION.apk"
+# The download page links to this name, which stays the same in every version.
+cp "$APK" build/steps.apk
 
 # What the app reads to find this version, in the shape of GitHub's own answer.
 python3 - "$TAG" "$NOTES" "build/steps-$VERSION.apk" > build/update.json <<'PY'
@@ -48,5 +50,5 @@ print(json.dumps({"tag_name": tag, "body": notes, "assets": [{
 }]}))
 PY
 
-gh release create "$TAG" "build/steps-$VERSION.apk" build/update.json --target "$(git rev-parse HEAD)" \
+gh release create "$TAG" "build/steps-$VERSION.apk" build/steps.apk build/update.json --target "$(git rev-parse HEAD)" \
   --title "Steps $VERSION" --notes "$NOTES"

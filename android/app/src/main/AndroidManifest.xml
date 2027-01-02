@@ -124,6 +124,11 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/journey_widget_info" />
         </receiver>
+        <provider
+            android:name=".StoryFiles"
+            android:authorities="${applicationId}.stories"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <!-- Reminders set with flutter_local_notifications. -->
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
@@ -149,6 +154,11 @@
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- Where stories can be shared, see StoryShare. -->
+        <package android:name="com.instagram.android" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.facebook.katana" />
+        <package android:name="com.snapchat.android" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

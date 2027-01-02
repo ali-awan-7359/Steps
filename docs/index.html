@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Steps, the free step counter</title>
+<meta name="description" content="A step counter with nothing behind a paywall. No ads, no account.">
+<meta name="theme-color" content="#FF6B2C">
+<meta property="og:title" content="Steps, the free step counter">
+<meta property="og:description" content="No ads, no account, no subscription. Real places in 3D, moved along by your own steps.">
+<meta property="og:image" content="https://ali-awan-7359.github.io/Steps/pictures/banner.png">
+<meta property="og:url" content="https://ali-awan-7359.github.io/Steps/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{background:#161412;color:#f7f3ec;font:500 18px/1.5 Archivo,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,.button{font-stretch:118%;font-weight:800}
+a{color:inherit}
+.in{max-width:1040px;margin:auto;padding:0 24px}
+header{background:#ff6b2c;color:#161412}
+header .in{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:56px;align-items:end;padding-top:72px}
+.say{align-self:center;padding-bottom:64px}
+h1{font-size:clamp(68px,15vw,136px);line-height:.95;letter-spacing:-.02em}
+.say>p:first-of-type{font-size:clamp(21px,3vw,27px);line-height:1.3;font-weight:600;margin:18px 0 30px;max-width:22em}
+.button{display:inline-flex;align-items:center;justify-content:center;min-height:64px;padding:12px 30px;border-radius:18px;background:#161412;color:#fff;font-size:20px;line-height:1.2;text-decoration:none;text-align:center}
+.button:focus-visible{outline:3px solid #161412;outline-offset:4px}
+.small{font-size:15px;font-weight:600;margin-top:14px;max-width:32em}
+.phone{display:block;width:100%;height:auto;aspect-ratio:300/480;object-fit:cover;object-position:top;border:9px solid #161412;border-bottom:0;border-radius:40px 40px 0 0}
+section{padding:72px 0}
+h2{font-size:clamp(30px,5vw,44px);line-height:1.1;margin-bottom:28px;max-width:16em}
+ol{padding-left:1.3em;display:grid;gap:12px;max-width:38em}
+li::marker{color:#ff6b2c;font-weight:800}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:32px}
+.facts div{border-top:4px solid #ff6b2c;padding-top:14px}
+.facts b{display:block;font-size:21px;line-height:1.25;margin-bottom:6px}
+.places{background:#f4f1ea;color:#161412}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.row img{width:100%;height:auto;display:block;border-radius:22px}
+footer{padding:0 0 64px}
+footer a{display:inline-block;padding:10px 0;margin-right:24px}
+[hidden]{display:none!important}
+@media(max-width:760px){
+header .in{grid-template-columns:minmax(0,1fr);gap:0;padding-top:48px}
+.say{padding-bottom:44px}
+.button{width:100%}
+.phone{width:min(74%,290px);margin:auto}
+.row{grid-template-columns:repeat(3,62%);overflow-x:auto;margin:0 -24px;padding:0 24px;scroll-snap-type:x mandatory;scroll-padding:24px}
+.row img{scroll-snap-align:start}
+section{padding:56px 0}
+}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="say">
+    <h1>Steps</h1>
+    <p>The step counter with nothing behind a paywall. No ads, no account.</p>
+    <a class="button" id="get" href="https://github.com/ali-awan-7359/Steps/releases/latest/download/steps.apk">Download for Android</a>
+    <p class="small" id="hint">Free, for Android 8 and later.</p>
+  </div>
+  <img class="phone" src="pictures/today.png" alt="The Today screen with the step dial" width="300" height="480">
+</div></header>
+
+<section id="how"><div class="in">
+  <h2>Installing takes a minute</h2>
+  <ol>
+    <li>Tap <b>Download for Android</b> and open the file when it is there.</li>
+    <li>Android asks whether your browser may install apps. Allow it: Steps does not come from the Play Store.</li>
+    <li>Open Steps and choose your goal. From then on it updates itself.</li>
+  </ol>
+</div></section>
+
+<section class="places"><div class="in">
+  <h2>Walk to K2, or around the Moon</h2>
+  <div class="row">
+    <img src="pictures/journey-k2.png" alt="The route to K2 over its glacier, in 3D" loading="lazy">
+    <img src="pictures/journey-moon.png" alt="The route around the Moon" loading="lazy">
+    <img src="pictures/journey-tongariro.png" alt="The Tongariro Crossing over its volcanoes" loading="lazy">
+  </div>
+</div></section>
+
+<section><div class="in">
+  <h2>What others charge for is included</h2>
+  <div class="facts">
+    <div><b>Rides do not count</b>Steps knows a motorbike, car or train from a walk.</div>
+    <div><b>Workouts and plans</b>GPS routes, pace, and a coach from the couch to 5K.</div>
+    <div><b>Streaks that forgive</b>Rest days you earn save a streak when you miss a day.</div>
+    <div><b>Yours alone</b>Your data stays on your phone. The code is open for anyone to read.</div>
+  </div>
+</div></section>
+
+<footer><div class="in">
+  <a href="https://github.com/ali-awan-7359/Steps">Source code and everything it can do</a>
+  <a href="https://github.com/ali-awan-7359/Steps/releases">All versions</a>
+  <p class="small">Pictures of the ground: <a href="https://cloudless.eox.at" style="display:inline;padding:0;margin:0">Sentinel-2 cloudless</a> by EOX (contains modified Copernicus Sentinel data 2016 and 2017), CC BY 4.0. Paths: © OpenStreetMap contributors. Moon: NASA Scientific Visualization Studio.</p>
+</div></footer>
+
+<script>
+(function () {
+  var ua = navigator.userAgent, get = document.getElementById('get'), hint = document.getElementById('hint');
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
+    get.href = 'https://github.com/ali-awan-7359/Steps#iphone';
+    get.textContent = 'How to get it on iPhone';
+    hint.textContent = 'There is no one-tap install for iPhone yet. Know someone with Android? Send them this page.';
+    document.getElementById('how').hidden = true;
+  } else if (/Android/.test(ua) && /Instagram|FBAN|FBAV|FB_IAB|Snapchat|; wv\)/.test(ua)) {
+    // Browsers inside other apps often cannot download files.
+    get.href = 'intent://' + location.host + location.pathname +
+      '#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end';
+    get.textContent = 'Open in your browser to download';
+    hint.textContent = 'If nothing happens, tap the three dots at the top and choose to open this page in your browser.';
+  } else if (!/Android/.test(ua)) {
+    hint.textContent = 'For Android 8 and later. Open this page on your phone to install it.';
+  }
+})();
+</script>
+</body>
+</html>

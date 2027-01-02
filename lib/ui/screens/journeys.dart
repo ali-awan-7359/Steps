@@ -4,10 +4,12 @@ import '../../app_state.dart';
 import '../../logic/dates.dart';
 import '../../logic/journeys.dart';
 import '../../logic/metrics.dart';
+import '../stories.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/journey_scene.dart';
 import '../widgets/touch.dart';
+import 'share_story.dart';
 
 void openJourney(BuildContext context, Journey j) => Navigator.push(
   context,
@@ -227,6 +229,14 @@ class _JourneyScreenState extends State<JourneyScreen> {
     return Scaffold(
       appBar: AppBar(
         title: FittedBox(fit: BoxFit.scaleDown, child: Text(j.name)),
+        actions: [
+          if (on)
+            IconButton(
+              tooltip: 'Share',
+              icon: const Icon(Icons.ios_share),
+              onPressed: () => openStory(context, journeyStory(app)!),
+            ),
+        ],
       ),
       body: PageList(
         children: [
