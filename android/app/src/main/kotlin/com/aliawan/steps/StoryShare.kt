@@ -23,7 +23,7 @@ import java.io.IOException
 import kotlin.concurrent.thread
 
 /** Lets other apps read the one picture that is being shared. */
-class StoryFiles : FileProvider(R.xml.story_files)
+class StoryFiles : FileProvider()
 
 /** Opens social apps with a picture, in their story editor where they offer it. */
 class StoryShare(private val activity: Activity) {
