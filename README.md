@@ -103,8 +103,60 @@ glass of water without opening the app:
 ## Download
 
 **[Get the latest Android version](https://ali-awan-7359.github.io/Steps)**: download
-it on your phone and open the file. Android asks you
-to allow installs from your browser or file manager the first time.
+it on your phone and open the file. Steps does not come from the Play Store, so
+Android asks you to allow it once. Find your phone:
+
+<details>
+<summary><b>Samsung Galaxy</b></summary>
+
+1. Open *Settings > Security and privacy > Auto Blocker* and turn it off. Otherwise it stops every app that is not from Google Play or the Galaxy Store.
+2. Open the downloaded file. When asked, tap *Settings* and turn on *Allow from this source*.
+3. Go back and tap *Install*.
+
+You can turn Auto Blocker on again afterwards, and some versions do so by themselves. If an update of Steps is then refused, turn it off for a moment.
+
+</details>
+<details>
+<summary><b>Xiaomi, Redmi and POCO</b></summary>
+
+1. Open the downloaded file. When asked, tap *Settings* and allow installs from your browser.
+2. Not asked? Open *Settings > Security & privacy > More security & privacy > Special permissions > Install unknown apps*, pick your browser and allow it.
+3. Open the file again and tap *Install*.
+
+</details>
+<details>
+<summary><b>OnePlus, Oppo and Realme</b></summary>
+
+1. Open the downloaded file. When asked, tap *Settings* and turn on *Allow from this source*.
+2. Not asked? Search the settings for *Install unknown apps*, pick your browser and allow it.
+3. Go back and tap *Install*.
+
+If steps are missing later, allow Steps to run in the background: these phones close apps eagerly.
+
+</details>
+<details>
+<summary><b>Huawei</b></summary>
+
+1. If the phone only accepts apps from AppGallery, search the settings for *Pure Mode* and turn off its *Enhanced Protection*.
+2. Open the downloaded file, allow installs from your browser and tap *Install*.
+
+</details>
+<details>
+<summary><b>Google Pixel, Motorola, vivo, Honor and others</b></summary>
+
+1. Open the downloaded file. When asked, tap *Settings* and turn on *Allow from this source*.
+2. Not asked? Search the settings for *Install unknown apps*, pick your browser and allow it.
+3. Go back and tap *Install*.
+
+</details>
+<details>
+<summary><b>If something gets in the way</b></summary>
+
+- **Google Play Protect warns about the app.** It does so for apps it has not seen before. Tap *More details*, then *Install anyway*.
+- **It says the developer is not verified.** Google is introducing this check country by country. Android can still install the app after a few extra steps and a single wait of 24 hours. Follow what the phone shows.
+- **I cannot find the file.** Open *Files* or *My Files*, then *Downloads*, and tap *steps.apk*. That app may ask to be allowed as well.
+
+</details>
 
 After that the app updates itself: it looks for a new version when it starts and
 twice a day in the background, and tells you with a notification and in the app.
