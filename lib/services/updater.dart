@@ -128,6 +128,9 @@ class Updater extends ChangeNotifier {
   double progress = 0;
   String? problem;
 
+  /// Samsung's Auto Blocker refuses updates from outside the app stores.
+  bool autoBlocker = false;
+
   bool get supported => Platform.isAndroid;
 
   DateTime _checkedAt = DateTime(2000);
@@ -142,6 +145,8 @@ class Updater extends ChangeNotifier {
   /// The user has seen that [version] exists, so no notification is needed.
   Future<void> told(String version) =>
       _channel.invokeMethod<void>('told', version);
+
+  Future<void> openSecurity() => _channel.invokeMethod<void>('openSecurity');
 
   void _set(UpdateStage s, {String? problem}) {
     stage = s;
@@ -159,6 +164,8 @@ class Updater extends ChangeNotifier {
     final http = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
       installed = await _channel.invokeMethod<String>('version') ?? '';
+      final maker = await _channel.invokeMethod<String>('maker') ?? '';
+      autoBlocker = maker.toLowerCase() == 'samsung';
       release = await findRelease(http, _sources);
       _checkedAt = DateTime.now();
       _set(

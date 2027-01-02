@@ -17,6 +17,8 @@ import 'package:steps/services/backup.dart';
 import 'package:steps/services/reminders.dart';
 import 'package:steps/services/workout_tracker.dart';
 import 'package:steps/ui/screens/recap.dart';
+import 'package:steps/ui/theme.dart';
+import 'package:steps/ui/widgets/update_card.dart';
 
 import 'fakes.dart';
 
@@ -266,5 +268,26 @@ void main() {
     updater.find('9.0.1');
     await tester.pumpAndSettle();
     expect(sheet, findsOneWidget);
+  });
+
+  testWidgets('Samsung phones are told about Auto Blocker', (tester) async {
+    final updater = FakeUpdater();
+    addTearDown(updater.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(0, Brightness.dark),
+        home: Scaffold(body: UpdateCard(updater)),
+      ),
+    );
+    updater.find('9.0.0');
+    await tester.pump();
+    expect(find.textContaining('Auto Blocker'), findsNothing);
+    updater
+      ..autoBlocker = true
+      ..find('9.0.0');
+    await tester.pump();
+    expect(find.textContaining('Auto Blocker'), findsOneWidget);
+    expect(find.text('Open security settings'), findsOneWidget);
+    expect(find.text('Update now'), findsOneWidget);
   });
 }

@@ -25,6 +25,11 @@ class UpdateInstaller(private val activity: Activity) {
             "version" -> result.success(
                 activity.packageManager.getPackageInfo(activity.packageName, 0).versionName,
             )
+            "maker" -> result.success(Build.MANUFACTURER)
+            "openSecurity" -> {
+                activity.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                result.success(null)
+            }
             "told" -> { UpdateCheck.told(activity, call.arguments as String); result.success(null) }
             "allowed" -> result.success(activity.packageManager.canRequestPackageInstalls())
             "openPermission" -> {

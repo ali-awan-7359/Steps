@@ -75,6 +75,18 @@ class UpdateCard extends StatelessWidget {
                 onPressed: updater.check,
                 child: const Text('Check for updates'),
               ),
+            if (updater.stage == UpdateStage.available &&
+                updater.autoBlocker) ...[
+              const Text(
+                'On Samsung, turn off Auto Blocker first, or the phone refuses '
+                'the update. You find it in the settings under Security and '
+                'privacy, and can turn it on again afterwards.',
+              ),
+              OutlinedButton(
+                onPressed: updater.openSecurity,
+                child: const Text('Open security settings'),
+              ),
+            ],
             if (updater.stage == UpdateStage.available)
               Row(
                 spacing: 10,

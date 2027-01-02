@@ -113,7 +113,7 @@ Android asks you to allow it once. Find your phone:
 2. Open the downloaded file. When asked, tap *Settings* and turn on *Allow from this source*.
 3. Go back and tap *Install*.
 
-You can turn Auto Blocker on again afterwards, and some versions do so by themselves. If an update of Steps is then refused, turn it off for a moment.
+You can turn Auto Blocker on again afterwards. Updates need it off as well, see [below](#updating).
 
 </details>
 <details>
@@ -158,7 +158,19 @@ If steps are missing later, allow Steps to run in the background: these phones c
 
 </details>
 
-After that the app updates itself: it looks for a new version when it starts and
+### Updating
+
+1. On a Samsung, turn off *Settings > Security and privacy > Auto Blocker* first,
+   also if you did so before: some versions turn it on again by themselves.
+2. Tap *Update now* in Steps. The first time, Android asks you to allow installs from
+   Steps itself: turn on *Allow from this source*, go back and tap *Update now* again.
+3. Confirm if the phone asks. Your steps are kept. Auto Blocker can go on again.
+
+If it still fails, [download the newest version](https://ali-awan-7359.github.io/Steps)
+and install it over the old one. Do not uninstall Steps first, as that deletes your
+data.
+
+The app finds updates itself: it looks for a new version when it starts and
 twice a day in the background, and tells you with a notification and in the app.
 *You > Settings > Check for updates* does so at any time. Version 1.0 has no
 updater, and the one in 1.1 and 1.2 is slow and gives up on a weak connection. If
